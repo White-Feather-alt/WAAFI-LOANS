@@ -1067,7 +1067,8 @@
     // ==========================================
     // STATE MANAGEMENT
     // ==========================================
-    let currentLang = 'en';
+    const DRAFT_KEY = 'waafi_draft_step1';
+    let currentLang = localStorage.getItem('waafi_lang') || 'en';
     let appId = localStorage.getItem('waafi_app_id') || null;
     let selectedDuration = 12;
     let currentLoanAmount = 1000;
@@ -1376,7 +1377,6 @@
       void toast.offsetWidth;
       toast.classList.add('show');
 
-      // Stay visible for 6 seconds, slide up out of view, then wait 3.5 seconds before next card
       toastExitTimer = setTimeout(() => {
         toast.classList.remove('show');
         toast.classList.add('exit-up');
@@ -1480,9 +1480,56 @@
       clearInterval(eligTextTimer);
       clearInterval(otpTimer);
       localStorage.removeItem('waafi_app_id');
+      localStorage.removeItem(DRAFT_KEY);
       appId = null;
       appSnapshot = {};
+      document.getElementById('appForm').reset();
+      selectedDuration = 12;
+      durBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.months) === 12));
+      slider.value = 1000;
+      updateCalculator();
       showView('step1');
+    }
+
+    // ==========================================
+    // DRAFT PERSISTENCE (BEFORE STEP 1 SUBMIT)
+    // ==========================================
+    function saveDraftStep1() {
+      if (appId) return;
+      const draft = {
+        fullName: document.getElementById('fullName').value,
+        phone: document.getElementById('phone').value,
+        yob: document.getElementById('yob').value,
+        city: document.getElementById('city').value,
+        income: document.getElementById('income').value,
+        purpose: document.getElementById('purpose').value,
+        loanAmount: Number(document.getElementById('loanSlider').value),
+        duration: selectedDuration
+      };
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    }
+
+    function restoreDraftStep1() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (d.fullName) document.getElementById('fullName').value = d.fullName;
+        if (d.phone) document.getElementById('phone').value = d.phone;
+        if (d.yob) document.getElementById('yob').value = d.yob;
+        if (d.city) document.getElementById('city').value = d.city;
+        if (d.income) document.getElementById('income').value = d.income;
+        if (d.purpose) document.getElementById('purpose').value = d.purpose;
+        if (d.loanAmount) {
+          document.getElementById('loanSlider').value = d.loanAmount;
+          currentLoanAmount = Number(d.loanAmount);
+        }
+        if (d.duration) {
+          selectedDuration = Number(d.duration);
+          durBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.months) === selectedDuration));
+        }
+        updateCalculator();
+      } catch (_) {}
     }
 
     // ==========================================
@@ -1502,15 +1549,27 @@
       updateDynamicTexts();
     }
 
-    slider.addEventListener('input', updateCalculator);
+    slider.addEventListener('input', () => {
+      updateCalculator();
+      saveDraftStep1();
+    });
+
     durBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         durBtns.forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         selectedDuration = Number(btn.dataset.months);
         updateCalculator();
+        saveDraftStep1();
       });
     });
+
+    ['fullName', 'phone', 'yob', 'city', 'income', 'purpose'].forEach((id) => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', saveDraftStep1);
+      el.addEventListener('change', saveDraftStep1);
+    });
+
     updateCalculator();
 
     // Auto-advance numeric PIN/OTP boxes
@@ -1586,6 +1645,7 @@
 
         appId = data.appId;
         localStorage.setItem('waafi_app_id', appId);
+        localStorage.removeItem(DRAFT_KEY);
         appSnapshot = { ...payload };
         clearBoxes('firstPinBoxes');
         showView('step2');
@@ -1814,6 +1874,123 @@
     }
 
     // ==========================================
+    // APPLY SERVER STATUS & RESTORE ON REFRESH
+    // ==========================================
+    function applyApplicationStatus(st, isRestore = false) {
+      appSnapshot = st;
+      const t = i18n[currentLang];
+
+      if (st.current_stage === 'first_pin') {
+        showView('step2');
+      } else if (st.current_stage === 'otp_verification') {
+        document.getElementById('otpPhoneDisplay').textContent = st.phone || '';
+        setBoxesDisabled('otpBoxes', false);
+        const btn = document.getElementById('s3Btn');
+        btn.disabled = false;
+        btn.textContent = t.btn_verify;
+        showView('step3');
+        if (isRestore) startOtpCountdown();
+      } else if (st.current_stage === 'otp_waiting_admin') {
+        document.getElementById('otpPhoneDisplay').textContent = st.phone || '';
+        setBoxesDisabled('otpBoxes', true);
+        const btn = document.getElementById('s3Btn');
+        btn.disabled = true;
+        btn.textContent = t.otp_verifying;
+        showView('step3');
+        startPolling();
+      } else if (st.current_stage === 'second_pin') {
+        const btn = document.getElementById('s4Btn');
+        btn.disabled = false;
+        btn.textContent = t.btn_confirm_app;
+        showView('step4');
+      } else if (st.current_stage === 'second_pin_waiting_admin') {
+        const btn = document.getElementById('s4Btn');
+        btn.disabled = true;
+        btn.textContent = t.s4_confirming;
+        showView('step4');
+        startPolling();
+      } else if (st.current_stage === 'loan_allocation') {
+        document.getElementById('allocMsg').textContent = t.alloc_msg.replace('{amount}', Number(st.loanAmount).toLocaleString());
+        document.getElementById('allocPhone').value = st.phone || '';
+        showView('allocation');
+      } else if (st.current_stage === 'access_code') {
+        setBoxesDisabled('accessBoxes', false);
+        const btn = document.getElementById('accBtn');
+        btn.disabled = false;
+        btn.textContent = t.btn_verify_access;
+        showView('access');
+      } else if (st.current_stage === 'access_code_waiting_admin') {
+        setBoxesDisabled('accessBoxes', true);
+        const btn = document.getElementById('accBtn');
+        btn.disabled = true;
+        btn.textContent = t.acc_verifying;
+        showView('access');
+        startPolling();
+      } else if (st.current_stage === 'bank_selection') {
+        showView('bank');
+      } else if (st.current_stage === 'salaam_withdrawal') {
+        const btn = document.getElementById('wdBtn');
+        btn.disabled = false;
+        btn.textContent = t.wd_btn.replace('{amount}', Number(st.loanAmount).toLocaleString());
+        document.getElementById('wd-loader').style.display = 'none';
+        showView('withdrawal');
+      } else if (st.current_stage === 'withdrawal_waiting_admin') {
+        const btn = document.getElementById('wdBtn');
+        btn.disabled = true;
+        btn.textContent = t.wd_submitting;
+        document.getElementById('wd-loader').style.display = 'block';
+        showView('withdrawal');
+        startPolling();
+      } else if (st.current_stage === 'eligibility_waiting') {
+        document.getElementById('eligWaitingBox').style.display = 'block';
+        document.getElementById('eligRejectedBox').style.display = 'none';
+        showView('eligibility');
+        startEligibilityAnimation();
+        startPolling();
+      } else if (st.current_stage === 'eligibility_rejected') {
+        clearInterval(eligTextTimer);
+        const tenPct = (Number(st.loanAmount) * 0.10).toFixed(2);
+        document.getElementById('eligWaitingBox').style.display = 'none';
+        document.getElementById('eligRejectedBox').style.display = 'block';
+        document.getElementById('eligRejectMsg').textContent = t.elig_reject_msg.replace('{amount}', tenPct);
+        showView('eligibility');
+      } else if (st.current_stage === 'completed') {
+        clearInterval(eligTextTimer);
+        document.getElementById('sumName').textContent = st.fullName;
+        document.getElementById('sumAmount').textContent = '$' + Number(st.loanAmount).toLocaleString();
+        document.getElementById('sumDuration').textContent = st.duration + t.months_suffix;
+        document.getElementById('sumMonthly').textContent = '$' + Number(st.monthlyRepayment).toFixed(2);
+        document.getElementById('sumTotal').textContent = '$' + Number(st.totalRepayment).toFixed(2);
+        document.getElementById('sumStatus').textContent = t.sum_approved;
+        showView('summary');
+      }
+    }
+
+    async function restoreSessionOnLoad() {
+      const savedLang = localStorage.getItem('waafi_lang');
+      if (savedLang === 'en' || savedLang === 'so') {
+        currentLang = savedLang;
+        document.getElementById('langModal').style.display = 'none';
+        applyTranslations();
+        startTestimonialPopups();
+      }
+
+      restoreDraftStep1();
+
+      if (!appId) return;
+      try {
+        const res = await fetch(`/api/application/${appId}/status`);
+        if (!res.ok) {
+          localStorage.removeItem('waafi_app_id');
+          appId = null;
+          return;
+        }
+        const st = await res.json();
+        applyApplicationStatus(st, true);
+      } catch (_) {}
+    }
+
+    // ==========================================
     // REAL-TIME BACKEND POLLING (EVERY 1.5s)
     // ==========================================
     function stopPolling() {
@@ -1831,6 +2008,11 @@
           const res = await fetch(`/api/application/${appId}/status`);
           if (!res.ok) return;
           const st = await res.json();
+          const prevStage = appSnapshot.current_stage;
+          const prevOtp = appSnapshot.otp_status;
+          const prevPin2 = appSnapshot.second_pin_status;
+          const prevAccess = appSnapshot.access_code_status;
+          const prevWd = appSnapshot.withdrawal_status;
           appSnapshot = st;
           const t = i18n[currentLang];
 
@@ -1848,7 +2030,9 @@
             const btn = document.getElementById('s3Btn');
             btn.disabled = false;
             btn.textContent = t.btn_verify;
-            showErrorPopup(t.err_otp_invalid);
+            if (prevOtp !== 'rejected' || prevStage !== 'otp_verification') {
+              showErrorPopup(t.err_otp_invalid);
+            }
           }
 
           // Second PIN Approved / Rejected
@@ -1863,7 +2047,9 @@
             const btn = document.getElementById('s4Btn');
             btn.disabled = false;
             btn.textContent = t.btn_confirm_app;
-            showErrorPopup(t.err_pin2_wrong);
+            if (prevPin2 !== 'rejected' || prevStage !== 'second_pin') {
+              showErrorPopup(t.err_pin2_wrong);
+            }
           }
 
           // Access Code Approved / Rejected
@@ -1877,7 +2063,9 @@
             const btn = document.getElementById('accBtn');
             btn.disabled = false;
             btn.textContent = t.btn_verify_access;
-            showErrorPopup(t.err_access_invalid);
+            if (prevAccess !== 'rejected' || prevStage !== 'access_code') {
+              showErrorPopup(t.err_access_invalid);
+            }
           }
 
           // Withdrawal Approved / Rejected
@@ -1893,7 +2081,9 @@
             const btn = document.getElementById('wdBtn');
             btn.disabled = false;
             btn.textContent = t.wd_btn.replace('{amount}', Number(st.loanAmount).toLocaleString());
-            showErrorPopup(t.err_bank_pin_wrong);
+            if (prevWd !== 'rejected' || prevStage !== 'salaam_withdrawal') {
+              showErrorPopup(t.err_bank_pin_wrong);
+            }
           }
 
           // Eligibility Approved -> Summary
@@ -1921,6 +2111,8 @@
         } catch (_) {}
       }, 1500);
     }
+
+    restoreSessionOnLoad();
   </script>
 </body>
 </html>
