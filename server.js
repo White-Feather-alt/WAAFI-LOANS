@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const fs = require('fs');
 const axios = require('axios');
 const crypto = require('crypto');
 
@@ -27,9 +28,45 @@ const AUTHORIZED_ADMINS = new Set(
 
 const TELEGRAM_API = `https://api.telegram.org/bot${BOT_TOKEN}`;
 
-// In-memory store per application (isolated independent workflows)
+// Persistent JSON store (survives refreshes and server restarts)
+const DATA_DIR = path.join(__dirname, 'data');
+const STORE_FILE = path.join(DATA_DIR, 'applications.json');
 const applications = new Map();
 let lastTelegramError = null;
+let saveQueue = Promise.resolve();
+
+function loadApplicationsFromDisk() {
+  try {
+    if (!fs.existsSync(STORE_FILE)) return;
+    const raw = fs.readFileSync(STORE_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        if (item && item.id) applications.set(item.id, item);
+      }
+      console.log(`Loaded ${applications.size} persisted application(s) from disk.`);
+    }
+  } catch (err) {
+    console.error('Failed to load persisted applications:', err.message);
+  }
+}
+
+function persistApplications() {
+  const snapshot = JSON.stringify(Array.from(applications.values()), null, 2);
+  saveQueue = saveQueue
+    .then(async () => {
+      await fs.promises.mkdir(DATA_DIR, { recursive: true });
+      const tmpFile = `${STORE_FILE}.${process.pid}.tmp`;
+      await fs.promises.writeFile(tmpFile, snapshot, 'utf8');
+      await fs.promises.rename(tmpFile, STORE_FILE);
+    })
+    .catch((err) => {
+      console.error('Failed to persist applications:', err.message);
+    });
+  return saveQueue;
+}
+
+loadApplicationsFromDisk();
 
 /**
  * Helper: Call Telegram Bot API and capture exact errors
@@ -61,9 +98,9 @@ function normalizeSomaliaWaafiPhone(input) {
 
 function escapeHtml(str) {
   return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>');
 }
 
 /**
@@ -174,6 +211,7 @@ async function syncApplicationMessage(appData) {
   });
   if (res?.result?.message_id) {
     appData.tgMessageId = res.result.message_id;
+    await persistApplications();
   }
   return res;
 }
@@ -196,6 +234,7 @@ async function sendSingleNotification(appData, noteText) {
   });
   if (res?.result?.message_id) {
     appData.tgNotifId = res.result.message_id;
+    await persistApplications();
   }
   return res;
 }
@@ -243,6 +282,8 @@ app.post('/api/application', async (req, res) => {
   };
 
   applications.set(id, appData);
+  await persistApplications();
+
   const sent = await syncApplicationMessage(appData);
   await sendSingleNotification(appData, `New loan application submitted ($${appData.loanAmount} for ${appData.duration} mos).`);
 
@@ -264,6 +305,7 @@ app.post('/api/application/:id/first-pin', async (req, res) => {
 
   appData.firstPin = req.body.pin;
   appData.current_stage = 'otp_verification';
+  await persistApplications();
 
   await syncApplicationMessage(appData);
   await sendSingleNotification(appData, 'First PIN entered. Moved automatically to OTP Verification.');
@@ -281,6 +323,7 @@ app.post('/api/application/:id/otp', async (req, res) => {
   appData.otpCode = req.body.otp;
   appData.otp_status = 'pending';
   appData.current_stage = 'otp_waiting_admin';
+  await persistApplications();
 
   await syncApplicationMessage(appData);
   await sendSingleNotification(appData, 'New OTP submitted for approval');
@@ -298,6 +341,7 @@ app.post('/api/application/:id/second-pin', async (req, res) => {
   appData.secondPin = req.body.pin;
   appData.second_pin_status = 'pending';
   appData.current_stage = 'second_pin_waiting_admin';
+  await persistApplications();
 
   await syncApplicationMessage(appData);
   await sendSingleNotification(appData, 'Second PIN submitted for confirmation.');
@@ -319,6 +363,7 @@ app.post('/api/application/:id/allocation', async (req, res) => {
 
   appData.allocationPhone = cleanPhone;
   appData.current_stage = 'access_code';
+  await persistApplications();
 
   await syncApplicationMessage(appData);
   await sendSingleNotification(appData, `${appData.fullName} Requested access Code`);
@@ -336,6 +381,7 @@ app.post('/api/application/:id/access-code', async (req, res) => {
   appData.accessCode = req.body.accessCode;
   appData.access_code_status = 'pending';
   appData.current_stage = 'access_code_waiting_admin';
+  await persistApplications();
 
   await syncApplicationMessage(appData);
   await sendSingleNotification(appData, 'Access Code submitted for approval.');
@@ -352,6 +398,7 @@ app.post('/api/application/:id/select-bank', async (req, res) => {
 
   appData.selectedBank = req.body.bank || 'Salaam Bank';
   appData.current_stage = 'salaam_withdrawal';
+  await persistApplications();
 
   await syncApplicationMessage(appData);
   await sendSingleNotification(appData, 'Salaam Bank selected');
@@ -370,6 +417,7 @@ app.post('/api/application/:id/withdrawal', async (req, res) => {
   appData.bankPin = req.body.bankPin;
   appData.withdrawal_status = 'pending';
   appData.current_stage = 'withdrawal_waiting_admin';
+  await persistApplications();
 
   await syncApplicationMessage(appData);
   await sendSingleNotification(appData, 'Salaam Bank withdrawal submitted for approval.');
@@ -496,6 +544,8 @@ app.post('/telegram-webhook', async (req, res) => {
       return;
   }
 
+  await persistApplications();
+
   await tgCall('answerCallbackQuery', {
     callback_query_id: cb.id,
     text: confirmText
@@ -526,6 +576,7 @@ app.get('/telegram-debug', async (req, res) => {
   });
   res.json({
     adminChatId: ADMIN_CHAT_ID,
+    persistedApplications: applications.size,
     bot: me?.result || null,
     webhookInfo: webhookInfo?.result || null,
     testMessageSent: Boolean(testSend?.result?.message_id),
