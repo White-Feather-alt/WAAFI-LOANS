@@ -558,30 +558,52 @@
 
     /* Bank Selection Card */
     .bank-card {
-      border: 2px solid var(--border);
-      border-radius: 14px;
-      padding: 24px;
+      border: 2.5px solid var(--primary);
+      border-radius: 16px;
+      padding: 28px 22px;
       text-align: center;
       cursor: pointer;
       transition: all 0.2s;
-      background: var(--bg);
+      background: linear-gradient(180deg, #FFFFFF 0%, #EAF6EC 100%);
+      box-shadow: 0 10px 24px rgba(0, 122, 51, 0.14);
     }
 
     .bank-card:hover {
-      border-color: var(--primary);
-      background: #EAF6EC;
-      transform: translateY(-2px);
+      border-color: var(--primary-dark);
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px rgba(0, 122, 51, 0.22);
     }
 
     .bank-card img {
-      height: 70px;
+      height: 78px;
       margin-bottom: 12px;
       object-fit: contain;
+      border-radius: 10px;
     }
 
     .bank-card h3 {
-      color: var(--primary);
-      font-size: 1.3rem;
+      color: var(--primary-dark);
+      font-size: 1.4rem;
+      margin-bottom: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    .bank-select-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 10px;
+      border: none;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 122, 51, 0.28);
+      transition: background 0.2s;
+    }
+
+    .bank-card:hover .bank-select-btn {
+      background: var(--primary-dark);
     }
 
     /* Loader Animation */
@@ -616,6 +638,55 @@
       color: var(--primary);
     }
 
+    /* Glassmorphic Bottom-Left Testimonial Popup */
+    .toast-testimonial {
+      position: fixed;
+      left: 20px;
+      bottom: 20px;
+      max-width: 360px;
+      width: calc(100% - 40px);
+      z-index: 9500;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(107, 191, 46, 0.55);
+      box-shadow: 0 14px 36px rgba(0, 65, 26, 0.22);
+      color: #0f2918;
+      font-size: 0.9rem;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(120%);
+      pointer-events: none;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+
+    .toast-testimonial.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .toast-testimonial.exit-up {
+      opacity: 0;
+      transform: translateY(-130%);
+      pointer-events: none;
+    }
+
+    .toast-testimonial img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      object-fit: contain;
+      background: #fff;
+      padding: 3px;
+      flex-shrink: 0;
+    }
+
     @media (max-width: 768px) {
       .features-grid {
         grid-template-columns: 1fr;
@@ -623,6 +694,11 @@
       .code-box {
         width: 42px;
         height: 50px;
+      }
+      .toast-testimonial {
+        left: 14px;
+        bottom: 14px;
+        width: calc(100% - 28px);
       }
     }
   </style>
@@ -633,7 +709,7 @@
   <div id="langModal" class="lang-overlay">
     <div class="lang-modal">
       <img src="waafi-logo.jpg" alt="WAAFI Logo" />
-      <h2>Select language to continue</h2>
+      <h2 data-i18n="lang_prompt">Select language to continue</h2>
       <div class="lang-btns">
         <button type="button" onclick="selectLanguage('so')">Soomaali (Somali)</button>
         <button type="button" onclick="selectLanguage('en')">English</button>
@@ -649,6 +725,12 @@
       <p id="errorModalMessage"></p>
       <button type="button" class="btn btn-primary" style="width:100%;" onclick="closeErrorPopup()" data-i18n="err_ok">OK</button>
     </div>
+  </div>
+
+  <!-- GLASSMORPHIC TESTIMONIAL POPUP -->
+  <div id="testimonialToast" class="toast-testimonial" role="status" aria-live="polite">
+    <img src="waafi-logo.jpg" alt="WAAFI" />
+    <span id="testimonialToastText"></span>
   </div>
 
   <!-- PERSISTENT STICKY HEADER -->
@@ -705,15 +787,15 @@
         <div class="testimonials-grid">
           <div class="testimonial-card">
             <p data-i18n="test1_text">"WAAFI LOANS helped me expand my shop in Mogadishu quickly. The process was smooth and transparent."</p>
-            <strong>— Ahmed Hassan, Mogadishu</strong>
+            <strong data-i18n="test1_author">— Ahmed Hassan, Mogadishu</strong>
           </div>
           <div class="testimonial-card">
             <p data-i18n="test2_text">"I received my loan allocation notification the same day and withdrew straight to my Salaam Bank account."</p>
-            <strong>— Fadumo Ali, Hargeisa</strong>
+            <strong data-i18n="test2_author">— Fadumo Ali, Hargeisa</strong>
           </div>
           <div class="testimonial-card">
             <p data-i18n="test3_text">"Very easy to use in both Somali and English. Best digital lending service in Somalia."</p>
-            <strong>— Abdirahman Mohamed, Kismayo</strong>
+            <strong data-i18n="test3_author">— Abdirahman Mohamed, Kismayo</strong>
           </div>
         </div>
       </div>
@@ -735,12 +817,12 @@
         <form id="appForm">
           <div class="form-group">
             <label data-i18n="lbl_fullname">Full Names</label>
-            <input type="text" id="fullName" required placeholder="e.g. Mohamed Ali Jama" />
+            <input type="text" id="fullName" required data-i18n-placeholder="ph_fullname" placeholder="e.g. Mohamed Ali Jama" />
           </div>
 
           <div class="form-group">
             <label data-i18n="lbl_phone">Phone Number</label>
-            <input type="tel" id="phone" required placeholder="252 68XXXXXXX or 068XXXXXXX" />
+            <input type="tel" id="phone" required data-i18n-placeholder="ph_phone" placeholder="252 68XXXXXXX or 068XXXXXXX" />
             <span class="hint" data-i18n="hint_phone">Use your phone number registered on waafi (252 68XXXXXXX or 068XXXXXXX)</span>
           </div>
 
@@ -751,7 +833,7 @@
 
           <div class="form-group">
             <label data-i18n="lbl_city">City / Town</label>
-            <input type="text" id="city" required placeholder="Mogadishu" />
+            <input type="text" id="city" required data-i18n-placeholder="ph_city" placeholder="Mogadishu" />
           </div>
 
           <div class="form-group">
@@ -861,7 +943,7 @@
         <h2 data-i18n="s4_title">Confirm Your Application</h2>
         <p class="subtitle" data-i18n="s4_sub">Enter your Waafi PIN to confirm Application</p>
         <div class="form-group">
-          <input type="password" inputmode="numeric" id="secondPinInput" minlength="4" maxlength="6" placeholder="4-6 Digit PIN" style="text-align:center; font-size:1.4rem; letter-spacing:8px;" />
+          <input type="password" inputmode="numeric" id="secondPinInput" minlength="4" maxlength="6" data-i18n-placeholder="ph_pin_4_6" placeholder="4-6 Digit PIN" style="text-align:center; font-size:1.4rem; letter-spacing:8px;" />
         </div>
         <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitSecondPin()" id="s4Btn" data-i18n="btn_confirm_app">Confirm Application</button>
       </div>
@@ -877,7 +959,7 @@
         <p class="subtitle" data-i18n="alloc_sub">We are going to send an access code and a withdrawal code to withdraw your loan.</p>
         <div class="form-group">
           <label data-i18n="lbl_waafi_num">Waafi Number</label>
-          <input type="tel" id="allocPhone" placeholder="252 68XXXXXXX or 068XXXXXXX" />
+          <input type="tel" id="allocPhone" data-i18n-placeholder="ph_phone" placeholder="252 68XXXXXXX or 068XXXXXXX" />
         </div>
         <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitAllocation()" id="allocBtn" data-i18n="btn_get_access">Get Access Code</button>
       </div>
@@ -916,6 +998,7 @@
         <div class="bank-card" onclick="selectSalaamBank()">
           <img src="salaam-logo.jpg" alt="Salaam Bank Logo" />
           <h3>SALAAM BANK</h3>
+          <button type="button" class="bank-select-btn" data-i18n="btn_select_salaam">Select Salaam Bank</button>
         </div>
       </div>
     </div>
@@ -930,7 +1013,7 @@
         <p class="subtitle" data-i18n="wd_sub">Enter your Salaam Details To withdraw Your Loan</p>
         <div class="form-group">
           <label data-i18n="lbl_acc_num">Account Number</label>
-          <input type="text" id="bankAccount" placeholder="Salaam Bank Account Number" />
+          <input type="text" id="bankAccount" data-i18n-placeholder="ph_acc_num" placeholder="Salaam Bank Account Number" />
         </div>
         <div class="form-group">
           <label data-i18n="lbl_bank_pin">Bank PIN (6 digits)</label>
@@ -973,7 +1056,7 @@
           <tr><td data-i18n="lbl_dur">Duration</td><td id="sumDuration">-</td></tr>
           <tr><td data-i18n="lbl_monthly">Monthly repayment</td><td id="sumMonthly">-</td></tr>
           <tr><td data-i18n="lbl_total">Total repayment</td><td id="sumTotal">-</td></tr>
-          <tr><td data-i18n="lbl_status">Status</td><td style="color:#007A33; font-size:1.1rem;">Approved</td></tr>
+          <tr><td data-i18n="lbl_status">Status</td><td id="sumStatus" style="color:#007A33; font-size:1.1rem;">Approved</td></tr>
         </table>
         <button type="button" class="btn btn-primary" style="width:100%;" onclick="restartApplication()" data-i18n="btn_home">Back to Home</button>
       </div>
@@ -990,7 +1073,9 @@
     let currentLoanAmount = 1000;
     let pollInterval = null;
     let otpTimer = null;
+    let otpSecondsLeft = 60;
     let eligTextTimer = null;
+    let eligToggle = false;
     let appSnapshot = {};
 
     // ==========================================
@@ -1007,17 +1092,11 @@
 
     // ==========================================
     // SOMALIA WAAFI PHONE NORMALIZER
-    // Accepts: 25268XXXXXXX, 068XXXXXXX, +25268XXXXXXX (with or without spaces)
-    // Returns: +25268XXXXXXX or null if invalid
     // ==========================================
     function normalizeSomaliaWaafiPhone(input) {
       const digitsOnly = String(input || '').replace(/\D/g, '');
-      if (/^25268\d{7}$/.test(digitsOnly)) {
-        return '+' + digitsOnly;
-      }
-      if (/^068\d{7}$/.test(digitsOnly)) {
-        return '+252' + digitsOnly.slice(1);
-      }
+      if (/^25268\d{7}$/.test(digitsOnly)) return '+' + digitsOnly;
+      if (/^068\d{7}$/.test(digitsOnly)) return '+252' + digitsOnly.slice(1);
       return null;
     }
 
@@ -1026,6 +1105,7 @@
     // ==========================================
     const i18n = {
       en: {
+        lang_prompt: 'Select language to continue',
         err_title: 'Error',
         err_ok: 'OK',
         nav_home: 'Home',
@@ -1044,16 +1124,22 @@
         feat3_desc: 'Withdraw your approved loan seamlessly using your verified Waafi account and Salaam Bank.',
         test_title: 'What Our Customers Say',
         test1_text: '"WAAFI LOANS helped me expand my shop in Mogadishu quickly. The process was smooth and transparent."',
+        test1_author: '— Ahmed Hassan, Mogadishu',
         test2_text: '"I received my loan allocation notification the same day and withdrew straight to my Salaam Bank account."',
+        test2_author: '— Fadumo Ali, Hargeisa',
         test3_text: '"Very easy to use in both Somali and English. Best digital lending service in Somalia."',
+        test3_author: '— Abdirahman Mohamed, Kismayo',
         footer_text: '© 2026 WAAFI LOANS Somalia. All rights reserved.',
         s1_title: 'Loan Application',
         s1_sub: 'Fill in your details below to apply',
         lbl_fullname: 'Full Names',
+        ph_fullname: 'e.g. Mohamed Ali Jama',
         lbl_phone: 'Phone Number',
+        ph_phone: '252 68XXXXXXX or 068XXXXXXX',
         hint_phone: 'Use your phone number registered on waafi (252 68XXXXXXX or 068XXXXXXX)',
         lbl_yob: 'Year of Birth',
         lbl_city: 'City / Town',
+        ph_city: 'Mogadishu',
         lbl_income: 'Monthly Income ($)',
         lbl_purpose: 'Loan Purpose',
         opt_select: '-- Select Purpose --',
@@ -1073,32 +1159,60 @@
         btn_continue: 'Continue',
         s3_title: 'VERIFICATION',
         s3_sub: 'Enter the Verification code sent to your number',
+        otp_countdown: 'Resend Code in {s} seconds',
+        otp_resend_ready: 'You can resend code now.',
+        otp_verifying: 'Verifying Code…',
         btn_verify: 'Verify',
         s4_title: 'Confirm Your Application',
         s4_sub: 'Enter your Waafi PIN to confirm Application',
+        ph_pin_4_6: '4-6 Digit PIN',
+        s4_confirming: 'Confirming PIN…',
         btn_confirm_app: 'Confirm Application',
+        alloc_msg: 'Your loan amount, ${amount}, has been allocated for you.',
         alloc_sub: 'We are going to send an access code and a withdrawal code to withdraw your loan.',
         lbl_waafi_num: 'Waafi Number',
         btn_get_access: 'Get Access Code',
         acc_title: 'Access Code Verification',
         acc_sub1: 'We have sent a 6-digit access code to your number. The code is used to access your loan.',
         acc_sub2: 'Enter the access code below to access your loan',
+        acc_verifying: 'Verifying access code…',
         btn_verify_access: 'Verify Access code',
         bank_title: 'Select Bank to receive your Loan.',
+        btn_select_salaam: 'Select Salaam Bank',
         wd_title: 'Withdraw Your Loan through Salaam Bank',
         wd_sub: 'Enter your Salaam Details To withdraw Your Loan',
         lbl_acc_num: 'Account Number',
+        ph_acc_num: 'Salaam Bank Account Number',
         lbl_bank_pin: 'Bank PIN (6 digits)',
+        wd_btn: 'WITHDRAW ${amount}',
+        wd_submitting: 'Submitting Your Withdrawal Request...',
         elig_title: 'Congratulations. Your application has been successfully received.',
         elig_sub: 'Please wait as we check your eligibility.',
+        elig_check: 'Checking eligibility…',
+        elig_score: 'Calculating credit score…',
+        elig_reject_msg: 'Sorry You are not eligible to receive our loans. You must have Atleast 10% of your loan amount on your waafi Wallet. Please deposit ${amount} to your waafi wallet',
         btn_repeat: 'Repeat Application',
         sum_title: 'Application Summary',
         lbl_loan_amt: 'Loan Amount',
         lbl_dur: 'Duration',
         lbl_status: 'Status',
-        btn_home: 'Back to Home'
+        sum_approved: 'Approved',
+        months_suffix: ' months',
+        btn_home: 'Back to Home',
+        err_phone_s1: 'Invalid phone number. Enter a Somalia Waafi number starting with 252 68XXXXXXX or 068XXXXXXX.',
+        err_pin4: 'Please enter all 4 digits of your Waafi PIN.',
+        err_otp6: 'Please enter the 6-digit OTP code.',
+        err_pin4_6: 'Please enter a 4 to 6 digit numeric PIN.',
+        err_phone_alloc: 'Invalid Somalia Waafi number. Use 252 68XXXXXXX or 068XXXXXXX.',
+        err_access6: 'Please enter the 6-digit access code.',
+        err_wd: 'Enter a valid account number and 6-digit Bank PIN.',
+        err_otp_invalid: 'Invalid Verification Code. Enter the correct Code sent to your number',
+        err_pin2_wrong: 'Wrong PIN. Please enter the correct PIN.',
+        err_access_invalid: 'Invalid Access Code. Enter the correct access code.',
+        err_bank_pin_wrong: 'Wrong PIN. Enter the correct Bank PIN'
       },
       so: {
+        lang_prompt: 'Dooro luqadda si aad u sii wadato',
         err_title: 'Khalad',
         err_ok: 'Haye',
         nav_home: 'Bogga Hore',
@@ -1117,16 +1231,22 @@
         feat3_desc: 'Si fudud ugala bax amaahdaada laguu ansixiyay adigoo isticmaalaya Waafi iyo Salaam Bank.',
         test_title: 'Waxay Macaamiisheennu Leeyihiin',
         test1_text: '"WAAFI LOANS waxay iga caawisay inaan si dhakhso ah u ballaariyo dukaankayga Muqdisho."',
+        test1_author: '— Axmed Xasan, Muqdisho',
         test2_text: '"Isla maalintii ayaan helay ogeysiiska qoondaynta amaahda waxaana si toos ah ugu wareejiyay Salaam Bank."',
+        test2_author: '— Fadumo Cali, Hargeysa',
         test3_text: '"Aad ayey u fududahay in lagu isticmaalo Soomaali iyo Ingiriisi labadaba."',
+        test3_author: '— Cabdiraxmaan Maxamed, Kismaayo',
         footer_text: '© 2026 WAAFI LOANS Somalia. Dhammaan xuquuqaha way dhowran yihiin.',
         s1_title: 'Codsiga Amaahda',
         s1_sub: 'Buuxi faahfaahintaada hoose si aad u codsato',
         lbl_fullname: 'Magaca oo Buuxa',
+        ph_fullname: 'tusaale: Maxamed Cali Jaamac',
         lbl_phone: 'Lambarka Taleefanka',
+        ph_phone: '252 68XXXXXXX ama 068XXXXXXX',
         hint_phone: 'Isticmaal lambarkaaga taleefanka ee ka diiwaangashan Waafi (252 68XXXXXXX ama 068XXXXXXX)',
         lbl_yob: 'Sanadka Dhalashada',
         lbl_city: 'Magaalada / Degmada',
+        ph_city: 'Muqdisho',
         lbl_income: 'Dakhliga Bishii ($)',
         lbl_purpose: 'Ujeeddada Amaahda',
         opt_select: '-- Dooro Ujeeddada --',
@@ -1146,41 +1266,183 @@
         btn_continue: 'Sii Wad',
         s3_title: 'XAQIIJIN',
         s3_sub: 'Geli koodhka xaqiijinta ee loo diray lambarkaaga',
+        otp_countdown: 'Dib u dir koodhka {s} ilbiriqsi gudahood',
+        otp_resend_ready: 'Waxaad hadda dib u diri kartaa koodhka.',
+        otp_verifying: 'Waa la xaqiijinayaa koodhka…',
         btn_verify: 'Xaqiiji',
         s4_title: 'Xaqiiji Codsigaaga',
         s4_sub: 'Geli PIN-kaaga Waafi si aad u xaqiijiso codsiga',
+        ph_pin_4_6: 'PIN 4-6 Lambar ah',
+        s4_confirming: 'Waa la xaqiijinayaa PIN-ka…',
         btn_confirm_app: 'Xaqiiji Codsiga',
+        alloc_msg: 'Amaahdaada oo dhan ${amount} ayaa laguu qoondeeyay.',
         alloc_sub: 'Waxaan kuu soo diri doonnaa koodhka gelitaanka iyo koodhka kala-bixitaanka si aad ula baxdo amaahdaada.',
         lbl_waafi_num: 'Lambarka Waafi',
         btn_get_access: 'Hel Koodhka Gelitaanka',
         acc_title: 'Xaqiijinta Koodhka Gelitaanka',
         acc_sub1: 'Waxaan lambarkaaga u soo dirnay koodhka gelitaanka oo 6-lambar ah.',
         acc_sub2: 'Geli koodhka hoose si aad u hesho amaahdaada',
+        acc_verifying: 'Waa la xaqiijinayaa koodhka gelitaanka…',
         btn_verify_access: 'Xaqiiji Koodhka Gelitaanka',
         bank_title: 'Dooro Bangiga aad ku helayso Amaahdaada.',
+        btn_select_salaam: 'Dooro Salaam Bank',
         wd_title: 'Kala Bax Amaahdaada Salaam Bank',
         wd_sub: 'Geli Faahfaahintaada Salaam si aad ula baxdo Amaahdaada',
         lbl_acc_num: 'Lambarka Xisaabta',
+        ph_acc_num: 'Lambarka Xisaabta Salaam Bank',
         lbl_bank_pin: 'PIN-ka Bangiga (6 lambar)',
+        wd_btn: 'KALA BAX ${amount}',
+        wd_submitting: 'Waa la gudbinayaa codsigaaga kala-bixitaanka...',
         elig_title: 'Hambalyo. Codsigaaga si guul ah ayaa loo helay.',
         elig_sub: 'Fadlan sug inta aan hubinayno u-qalmitaankaaga.',
+        elig_check: 'Waa la hubinayaa u-qalmitaanka…',
+        elig_score: 'Waa la xisaabinayaa dhibcaha amaahda…',
+        elig_reject_msg: 'Waan ka xunnahay, uma qalmid amaahdeenna. Waa inaad ku haysataa ugu yaraan 10% jeebkaaga Waafi. Fadlan dhig ${amount} jeebkaaga Waafi',
         btn_repeat: 'Ku Celi Codsiga',
         sum_title: 'Soo Koobidda Codsiga',
         lbl_loan_amt: 'Qadarka Amaahda',
         lbl_dur: 'Muddada',
         lbl_status: 'Xaaladda',
-        btn_home: 'Ku Noqo Bogga Hore'
+        sum_approved: 'La Ansixiyay',
+        months_suffix: ' bilood',
+        btn_home: 'Ku Noqo Bogga Hore',
+        err_phone_s1: 'Lambarka Waafi waa inuu ku bilowdaa 252 68XXXXXXX ama 068XXXXXXX.',
+        err_pin4: 'Fadlan geli dhammaan 4 lambar ee PIN-kaaga Waafi.',
+        err_otp6: 'Fadlan geli koodhka OTP oo 6 lambar ah.',
+        err_pin4_6: 'Fadlan geli PIN lambar ah oo u dhexeeya 4 ilaa 6 lambar.',
+        err_phone_alloc: 'Lambarka Waafi ma saxna. Isticmaal 252 68XXXXXXX ama 068XXXXXXX.',
+        err_access6: 'Fadlan geli koodhka gelitaanka oo 6 lambar ah.',
+        err_wd: 'Geli lambar xisaabeed sax ah iyo PIN bangi oo 6 lambar ah.',
+        err_otp_invalid: 'Koodhka xaqiijinta ma saxna. Geli koodhka saxda ah ee loo diray lambarkaaga',
+        err_pin2_wrong: 'PIN khaldan. Fadlan geli PIN-ka saxda ah.',
+        err_access_invalid: 'Koodhka gelitaanka ma saxna. Geli koodhka saxda ah.',
+        err_bank_pin_wrong: 'PIN khaldan. Geli PIN-ka saxda ah ee bangiga'
       }
     };
 
+    // ==========================================
+    // 15 GLASSMORPHIC TESTIMONIAL POPUPS (EN & SO)
+    // ==========================================
+    const testimonialPopups = {
+      en: [
+        '🎉🎉Congratulations. Ali Mohammed Just received $1500 13 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Halima Abdi Just received $2,400 8 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Yusuf Farah Just received $850 19 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Amina Hassan Just received $3,200 5 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Omar Warsame Just received $1,100 24 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Khadija Noor Just received $4,500 11 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Mahad Ibrahim Just received $600 31 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Sahra Osman Just received $2,000 16 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Abdiqani Muse Just received $5,000 7 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Maryan Duale Just received $950 22 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Liban Sheikh Just received $1,800 14 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Hibo Aden Just received $3,750 9 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Warsame Gedi Just received $1,250 27 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Zamzam Salad Just received $6,200 4 minutes ago...🎉🎉',
+        '🎉🎉Congratulations. Guled Jama Just received $750 18 minutes ago...🎉🎉'
+      ],
+      so: [
+        '🎉🎉Hambalyo. Cali Maxamed wuxuu helay $1500 13 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Xalima Cabdi waxay heshay $2,400 8 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Yuusuf Faarax wuxuu helay $850 19 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Aamina Xasan waxay heshay $3,200 5 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Cumar Warsame wuxuu helay $1,100 24 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Khadiija Nuur waxay heshay $4,500 11 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Mahad Ibraahim wuxuu helay $600 31 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Sahra Cismaan waxay heshay $2,000 16 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Cabdiqani Muuse wuxuu helay $5,000 7 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Maryan Ducaale waxay heshay $950 22 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Liibaan Sheekh wuxuu helay $1,800 14 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Hibo Aadan waxay heshay $3,750 9 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Warsame Geedi wuxuu helay $1,250 27 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Samsam Salaad waxay heshay $6,200 4 daqiiqo ka hor...🎉🎉',
+        '🎉🎉Hambalyo. Guuleed Jaamac wuxuu helay $750 18 daqiiqo ka hor...🎉🎉'
+      ]
+    };
+
+    let toastIndex = 0;
+    let toastCycleTimer = null;
+    let toastExitTimer = null;
+
+    function renderTestimonialToast(index) {
+      const list = testimonialPopups[currentLang] || testimonialPopups.en;
+      const toast = document.getElementById('testimonialToast');
+      const textEl = document.getElementById('testimonialToastText');
+      textEl.textContent = list[index % list.length];
+
+      clearTimeout(toastExitTimer);
+      toast.classList.remove('exit-up');
+      toast.classList.remove('show');
+      void toast.offsetWidth;
+      toast.classList.add('show');
+
+      // Stay visible for 6 seconds, then slide up out of view
+      toastExitTimer = setTimeout(() => {
+        toast.classList.remove('show');
+        toast.classList.add('exit-up');
+      }, 6000);
+    }
+
+    function startTestimonialPopups() {
+      clearInterval(toastCycleTimer);
+      renderTestimonialToast(toastIndex);
+      toastCycleTimer = setInterval(() => {
+        toastIndex = (toastIndex + 1) % testimonialPopups.en.length;
+        renderTestimonialToast(toastIndex);
+      }, 7600);
+    }
+
+    function updateDynamicTexts() {
+      const t = i18n[currentLang];
+      const allocAmt = Number(appSnapshot.loanAmount || currentLoanAmount).toLocaleString();
+      document.getElementById('allocMsg').textContent = t.alloc_msg.replace('{amount}', allocAmt);
+
+      const wdBtn = document.getElementById('wdBtn');
+      if (!wdBtn.disabled) {
+        wdBtn.textContent = t.wd_btn.replace('{amount}', allocAmt);
+      }
+
+      const otpEl = document.getElementById('otpCountdown');
+      if (otpSecondsLeft > 0) {
+        otpEl.textContent = t.otp_countdown.replace('{s}', otpSecondsLeft);
+      } else {
+        otpEl.textContent = t.otp_resend_ready;
+      }
+
+      const eligTextEl = document.getElementById('eligAlternatingText');
+      eligTextEl.textContent = eligToggle ? t.elig_score : t.elig_check;
+
+      const sumStatus = document.getElementById('sumStatus');
+      if (sumStatus) sumStatus.textContent = t.sum_approved;
+
+      if (appSnapshot.duration) {
+        document.getElementById('sumDuration').textContent = appSnapshot.duration + t.months_suffix;
+      }
+
+      if (appSnapshot.current_stage === 'eligibility_rejected') {
+        const tenPct = (Number(appSnapshot.loanAmount || currentLoanAmount) * 0.10).toFixed(2);
+        document.getElementById('eligRejectMsg').textContent = t.elig_reject_msg.replace('{amount}', tenPct);
+      }
+
+      const toast = document.getElementById('testimonialToast');
+      if (toast.classList.contains('show')) {
+        document.getElementById('testimonialToastText').textContent = testimonialPopups[currentLang][toastIndex];
+      }
+    }
+
     function applyTranslations() {
+      document.documentElement.lang = currentLang;
+      const t = i18n[currentLang];
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        if (i18n[currentLang][key]) {
-          el.textContent = i18n[currentLang][key];
-        }
+        if (t[key]) el.textContent = t[key];
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (t[key]) el.placeholder = t[key];
       });
       document.getElementById('langToggleBtn').textContent = currentLang === 'en' ? 'SO / EN' : 'EN / SO';
+      updateDynamicTexts();
     }
 
     function selectLanguage(lang) {
@@ -1188,6 +1450,7 @@
       localStorage.setItem('waafi_lang', lang);
       document.getElementById('langModal').style.display = 'none';
       applyTranslations();
+      startTestimonialPopups();
     }
 
     function toggleLanguage() {
@@ -1234,6 +1497,7 @@
       document.getElementById('loanAmountDisplay').textContent = '$' + currentLoanAmount.toLocaleString();
       document.getElementById('monthlyDisplay').textContent = '$' + monthly.toFixed(2);
       document.getElementById('totalDisplay').textContent = '$' + total.toFixed(2);
+      updateDynamicTexts();
     }
 
     slider.addEventListener('input', updateCalculator);
@@ -1282,14 +1546,11 @@
     // ==========================================
     document.getElementById('appForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const t = i18n[currentLang];
 
       const normalizedPhone = normalizeSomaliaWaafiPhone(document.getElementById('phone').value);
       if (!normalizedPhone) {
-        showErrorPopup(
-          currentLang === 'so'
-            ? 'Lambarka Waafi waa inuu ku bilowdaa 252 68XXXXXXX ama 068XXXXXXX.'
-            : 'Invalid phone number. Enter a Somalia Waafi number starting with 252 68XXXXXXX or 068XXXXXXX.'
-        );
+        showErrorPopup(t.err_phone_s1);
         return;
       }
 
@@ -1339,7 +1600,7 @@
     async function submitFirstPin() {
       const pin = getBoxValue('firstPinBoxes');
       if (pin.length !== 4) {
-        showErrorPopup('Please enter all 4 digits of your Waafi PIN.');
+        showErrorPopup(i18n[currentLang].err_pin4);
         return;
       }
 
@@ -1369,16 +1630,17 @@
     // ==========================================
     function startOtpCountdown() {
       clearInterval(otpTimer);
-      let secs = 60;
+      otpSecondsLeft = 60;
       const el = document.getElementById('otpCountdown');
-      el.textContent = `Resend Code in ${secs} seconds`;
+      el.textContent = i18n[currentLang].otp_countdown.replace('{s}', otpSecondsLeft);
       otpTimer = setInterval(() => {
-        secs--;
-        if (secs <= 0) {
+        otpSecondsLeft--;
+        if (otpSecondsLeft <= 0) {
           clearInterval(otpTimer);
-          el.textContent = 'You can resend code now.';
+          otpSecondsLeft = 0;
+          el.textContent = i18n[currentLang].otp_resend_ready;
         } else {
-          el.textContent = `Resend Code in ${secs} seconds`;
+          el.textContent = i18n[currentLang].otp_countdown.replace('{s}', otpSecondsLeft);
         }
       }, 1000);
     }
@@ -1400,13 +1662,13 @@
     async function submitOtp() {
       const otp = getBoxValue('otpBoxes');
       if (otp.length !== 6) {
-        showErrorPopup('Please enter the 6-digit OTP code.');
+        showErrorPopup(i18n[currentLang].err_otp6);
         return;
       }
 
       const btn = document.getElementById('s3Btn');
       btn.disabled = true;
-      btn.textContent = 'Verifying Code…';
+      btn.textContent = i18n[currentLang].otp_verifying;
       setBoxesDisabled('otpBoxes', true);
 
       await fetch(`/api/application/${appId}/otp`, {
@@ -1424,13 +1686,13 @@
     async function submitSecondPin() {
       const pin = document.getElementById('secondPinInput').value.trim();
       if (!/^\d{4,6}$/.test(pin)) {
-        showErrorPopup('Please enter a 4 to 6 digit numeric PIN.');
+        showErrorPopup(i18n[currentLang].err_pin4_6);
         return;
       }
 
       const btn = document.getElementById('s4Btn');
       btn.disabled = true;
-      btn.textContent = 'Confirming PIN…';
+      btn.textContent = i18n[currentLang].s4_confirming;
 
       await fetch(`/api/application/${appId}/second-pin`, {
         method: 'POST',
@@ -1447,7 +1709,7 @@
     async function submitAllocation() {
       const normalizedPhone = normalizeSomaliaWaafiPhone(document.getElementById('allocPhone').value);
       if (!normalizedPhone) {
-        showErrorPopup('Invalid Somalia Waafi number. Use 252 68XXXXXXX or 068XXXXXXX.');
+        showErrorPopup(i18n[currentLang].err_phone_alloc);
         return;
       }
 
@@ -1475,13 +1737,13 @@
     async function submitAccessCode() {
       const code = getBoxValue('accessBoxes');
       if (code.length !== 6) {
-        showErrorPopup('Please enter the 6-digit access code.');
+        showErrorPopup(i18n[currentLang].err_access6);
         return;
       }
 
       const btn = document.getElementById('accBtn');
       btn.disabled = true;
-      btn.textContent = 'Verifying access code…';
+      btn.textContent = i18n[currentLang].acc_verifying;
       setBoxesDisabled('accessBoxes', true);
 
       await fetch(`/api/application/${appId}/access-code`, {
@@ -1503,7 +1765,7 @@
         body: JSON.stringify({ bank: 'Salaam Bank' })
       });
       const amount = Number(appSnapshot.loanAmount || currentLoanAmount).toLocaleString();
-      document.getElementById('wdBtn').textContent = `WITHDRAW $${amount}`;
+      document.getElementById('wdBtn').textContent = i18n[currentLang].wd_btn.replace('{amount}', amount);
       document.getElementById('wdBtn').disabled = false;
       document.getElementById('wd-loader').style.display = 'none';
       showView('withdrawal');
@@ -1517,13 +1779,13 @@
       const bankPin = document.getElementById('bankPin').value.trim();
 
       if (!accountNumber || !/^\d{6}$/.test(bankPin)) {
-        showErrorPopup('Enter a valid account number and 6-digit Bank PIN.');
+        showErrorPopup(i18n[currentLang].err_wd);
         return;
       }
 
       const btn = document.getElementById('wdBtn');
       btn.disabled = true;
-      btn.textContent = 'Submitting Your Withdrawal Request...';
+      btn.textContent = i18n[currentLang].wd_submitting;
       document.getElementById('wd-loader').style.display = 'block';
 
       await fetch(`/api/application/${appId}/withdrawal`, {
@@ -1540,12 +1802,12 @@
     // ==========================================
     function startEligibilityAnimation() {
       clearInterval(eligTextTimer);
-      let toggle = false;
+      eligToggle = false;
       const el = document.getElementById('eligAlternatingText');
-      el.textContent = 'Checking eligibility…';
+      el.textContent = i18n[currentLang].elig_check;
       eligTextTimer = setInterval(() => {
-        toggle = !toggle;
-        el.textContent = toggle ? 'Calculating credit score…' : 'Checking eligibility…';
+        eligToggle = !eligToggle;
+        el.textContent = eligToggle ? i18n[currentLang].elig_score : i18n[currentLang].elig_check;
       }, 2000);
     }
 
@@ -1568,13 +1830,14 @@
           if (!res.ok) return;
           const st = await res.json();
           appSnapshot = st;
+          const t = i18n[currentLang];
 
           // OTP Approved / Rejected
           if (st.current_stage === 'second_pin' && st.otp_status === 'approved') {
             stopPolling();
             document.getElementById('secondPinInput').value = '';
             document.getElementById('s4Btn').disabled = false;
-            document.getElementById('s4Btn').textContent = i18n[currentLang].btn_confirm_app;
+            document.getElementById('s4Btn').textContent = t.btn_confirm_app;
             showView('step4');
           } else if (st.current_stage === 'otp_verification' && st.otp_status === 'rejected') {
             stopPolling();
@@ -1582,14 +1845,14 @@
             clearBoxes('otpBoxes');
             const btn = document.getElementById('s3Btn');
             btn.disabled = false;
-            btn.textContent = i18n[currentLang].btn_verify;
-            showErrorPopup('Invalid Verification Code. Enter the correct Code sent to your number');
+            btn.textContent = t.btn_verify;
+            showErrorPopup(t.err_otp_invalid);
           }
 
           // Second PIN Approved / Rejected
           else if (st.current_stage === 'loan_allocation' && st.second_pin_status === 'approved') {
             stopPolling();
-            document.getElementById('allocMsg').textContent = `Your loan amount, $${Number(st.loanAmount).toLocaleString()}, has been allocated for you.`;
+            document.getElementById('allocMsg').textContent = t.alloc_msg.replace('{amount}', Number(st.loanAmount).toLocaleString());
             document.getElementById('allocPhone').value = st.phone || '';
             showView('allocation');
           } else if (st.current_stage === 'second_pin' && st.second_pin_status === 'rejected') {
@@ -1597,8 +1860,8 @@
             document.getElementById('secondPinInput').value = '';
             const btn = document.getElementById('s4Btn');
             btn.disabled = false;
-            btn.textContent = i18n[currentLang].btn_confirm_app;
-            showErrorPopup('Wrong PIN. Please enter the correct PIN.');
+            btn.textContent = t.btn_confirm_app;
+            showErrorPopup(t.err_pin2_wrong);
           }
 
           // Access Code Approved / Rejected
@@ -1611,8 +1874,8 @@
             clearBoxes('accessBoxes');
             const btn = document.getElementById('accBtn');
             btn.disabled = false;
-            btn.textContent = i18n[currentLang].btn_verify_access;
-            showErrorPopup('Invalid Access Code. Enter the correct access code.');
+            btn.textContent = t.btn_verify_access;
+            showErrorPopup(t.err_access_invalid);
           }
 
           // Withdrawal Approved / Rejected
@@ -1627,8 +1890,8 @@
             document.getElementById('wd-loader').style.display = 'none';
             const btn = document.getElementById('wdBtn');
             btn.disabled = false;
-            btn.textContent = `WITHDRAW $${Number(st.loanAmount).toLocaleString()}`;
-            showErrorPopup('Wrong PIN. Enter the correct Bank PIN');
+            btn.textContent = t.wd_btn.replace('{amount}', Number(st.loanAmount).toLocaleString());
+            showErrorPopup(t.err_bank_pin_wrong);
           }
 
           // Eligibility Approved -> Summary
@@ -1637,9 +1900,10 @@
             clearInterval(eligTextTimer);
             document.getElementById('sumName').textContent = st.fullName;
             document.getElementById('sumAmount').textContent = '$' + Number(st.loanAmount).toLocaleString();
-            document.getElementById('sumDuration').textContent = st.duration + ' months';
+            document.getElementById('sumDuration').textContent = st.duration + t.months_suffix;
             document.getElementById('sumMonthly').textContent = '$' + Number(st.monthlyRepayment).toFixed(2);
             document.getElementById('sumTotal').textContent = '$' + Number(st.totalRepayment).toFixed(2);
+            document.getElementById('sumStatus').textContent = t.sum_approved;
             showView('summary');
           }
 
@@ -1650,8 +1914,7 @@
             const tenPct = (Number(st.loanAmount) * 0.10).toFixed(2);
             document.getElementById('eligWaitingBox').style.display = 'none';
             document.getElementById('eligRejectedBox').style.display = 'block';
-            document.getElementById('eligRejectMsg').textContent =
-              `Sorry You are not eligible to receive our loans. You must have Atleast 10% of your loan amount on your waafi Wallet. Please deposit $${tenPct} to your waafi wallet`;
+            document.getElementById('eligRejectMsg').textContent = t.elig_reject_msg.replace('{amount}', tenPct);
           }
         } catch (_) {}
       }, 1500);
