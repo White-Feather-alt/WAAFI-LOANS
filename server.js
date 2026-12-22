@@ -11,59 +11,100 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname)));
 
 const PORT = process.env.PORT || 3000;
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
-const TELEGRAM_API = BOT_TOKEN ? `[https://api.telegram.org/bot$](https://api.telegram.org/bot$){BOT_TOKEN}` : null;
 
+// Bot token & authorized admin chat ID (env vars take priority, fallback to provided values)
+const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '8461474590:AAHQYdFfwriPrrx6qOox2EmB-eQfqvjxRcs').trim();
+const ADMIN_CHAT_ID = String((process.env.TELEGRAM_CHAT_ID || '8903376324')).trim();
+const AUTHORIZED_ADMINS = new Set(
+  [
+    ADMIN_CHAT_ID,
+    ...(process.env.TELEGRAM_ADMIN_IDS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  ]
+);
+
+const TELEGRAM_API = `https://api.telegram.org/bot${BOT_TOKEN}`;
+
+// In-memory store per application (isolated independent workflows)
 const applications = new Map();
+let lastTelegramError = null;
 
+/**
+ * Helper: Call Telegram Bot API and capture exact errors
+ */
 async function tgCall(method, payload) {
-  if (!TELEGRAM_API || !CHAT_ID) {
-    console.warn(`[Telegram Skipped - Missing ENV] Method: ${method}`);
-    return null;
-  }
   try {
-    const res = await axios.post(`${TELEGRAM_API}/${method}`, payload);
+    const res = await axios.post(`${TELEGRAM_API}/${method}`, payload, { timeout: 10000 });
+    if (!res.data?.ok) {
+      lastTelegramError = { method, response: res.data, at: new Date().toISOString() };
+      console.error(`Telegram API not ok (${method}):`, res.data);
+      return null;
+    }
+    lastTelegramError = null;
     return res.data;
   } catch (err) {
-    console.error(`Telegram API Error (${method}):`, err.response?.data || err.message);
+    const detail = err.response?.data || err.message;
+    lastTelegramError = { method, error: detail, at: new Date().toISOString() };
+    console.error(`Telegram API Error (${method}):`, detail);
     return null;
   }
 }
 
+function normalizeSomaliaWaafiPhone(input) {
+  const digitsOnly = String(input || '').replace(/\D/g, '');
+  if (/^25268\d{7}$/.test(digitsOnly)) return '+' + digitsOnly;
+  if (/^068\d{7}$/.test(digitsOnly)) return '+252' + digitsOnly.slice(1);
+  return null;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Build the single consolidated status card message for an application
+ */
 function formatApplicationMessage(appData) {
   const lines = [
     `🏦 <b>WAAFI LOANS SOMALIA — APPLICATION</b>`,
-    `🆔 <b>ID:</b> <code>${appData.id}</code>`,
-    `📍 <b>Stage:</b> <code>${appData.current_stage}</code>`,
+    `🆔 <b>ID:</b> <code>${escapeHtml(appData.id)}</code>`,
+    `📍 <b>Stage:</b> <code>${escapeHtml(appData.current_stage)}</code>`,
     `━━━━━━━━━━━━━━━━━━`,
-    `👤 <b>Name:</b> ${appData.fullName || '-'}`,
-    `📱 <b>Phone:</b> ${appData.phone || '-'}`,
-    `🎂 <b>Year of Birth:</b> ${appData.yob || '-'}`,
-    `🏙 <b>City/Town:</b> ${appData.city || '-'}`,
-    `💵 <b>Monthly Income:</b> $${appData.income || '0'}`,
-    `🎯 <b>Purpose:</b> ${appData.purpose || '-'}`,
-    `💰 <b>Loan Amount:</b> $${appData.loanAmount || '0'}`,
-    `📅 <b>Duration:</b> ${appData.duration || '0'} months`,
-    `📊 <b>Monthly Repayment:</b> $${appData.monthlyRepayment || '0'}`,
-    `🧾 <b>Total Repayment:</b> $${appData.totalRepayment || '0'}`,
+    `👤 <b>Name:</b> ${escapeHtml(appData.fullName || '-')}`,
+    `📱 <b>Phone:</b> ${escapeHtml(appData.phone || '-')}`,
+    `🎂 <b>Year of Birth:</b> ${escapeHtml(appData.yob || '-')}`,
+    `🏙 <b>City/Town:</b> ${escapeHtml(appData.city || '-')}`,
+    `💵 <b>Monthly Income:</b> $${escapeHtml(appData.income || '0')}`,
+    `🎯 <b>Purpose:</b> ${escapeHtml(appData.purpose || '-')}`,
+    `💰 <b>Loan Amount:</b> $${escapeHtml(appData.loanAmount || '0')}`,
+    `📅 <b>Duration:</b> ${escapeHtml(appData.duration || '0')} months`,
+    `📊 <b>Monthly Repayment:</b> $${escapeHtml(appData.monthlyRepayment || '0')}`,
+    `🧾 <b>Total Repayment:</b> $${escapeHtml(appData.totalRepayment || '0')}`
   ];
 
-  if (appData.firstPin) lines.push(`🔑 <b>First PIN:</b> <code>${appData.firstPin}</code>`);
-  if (appData.otpCode) lines.push(`📲 <b>OTP Code:</b> <code>${appData.otpCode}</code> (${appData.otp_status})`);
-  if (appData.secondPin) lines.push(`🔐 <b>Second PIN:</b> <code>${appData.secondPin}</code> (${appData.second_pin_status})`);
-  if (appData.allocationPhone) lines.push(`📲 <b>Allocation Waafi #:</b> ${appData.allocationPhone}`);
-  if (appData.accessCode) lines.push(`🎟 <b>Access Code:</b> <code>${appData.accessCode}</code> (${appData.access_code_status})`);
-  if (appData.selectedBank) lines.push(`🏛 <b>Selected Bank:</b> ${appData.selectedBank}`);
-  if (appData.bankAccount) lines.push(`💳 <b>Salaam Account:</b> <code>${appData.bankAccount}</code>`);
-  if (appData.bankPin) lines.push(`🔒 <b>Salaam PIN:</b> <code>${appData.bankPin}</code> (${appData.withdrawal_status})`);
-  if (appData.eligibility_status !== 'none') lines.push(`✅ <b>Eligibility:</b> ${appData.eligibility_status}`);
+  if (appData.firstPin) lines.push(`🔑 <b>First PIN:</b> <code>${escapeHtml(appData.firstPin)}</code>`);
+  if (appData.otpCode) lines.push(`📲 <b>OTP Code:</b> <code>${escapeHtml(appData.otpCode)}</code> (${escapeHtml(appData.otp_status)})`);
+  if (appData.secondPin) lines.push(`🔐 <b>Second PIN:</b> <code>${escapeHtml(appData.secondPin)}</code> (${escapeHtml(appData.second_pin_status)})`);
+  if (appData.allocationPhone) lines.push(`📲 <b>Allocation Waafi #:</b> ${escapeHtml(appData.allocationPhone)}`);
+  if (appData.accessCode) lines.push(`🎟 <b>Access Code:</b> <code>${escapeHtml(appData.accessCode)}</code> (${escapeHtml(appData.access_code_status)})`);
+  if (appData.selectedBank) lines.push(`🏛 <b>Selected Bank:</b> ${escapeHtml(appData.selectedBank)}`);
+  if (appData.bankAccount) lines.push(`💳 <b>Salaam Account:</b> <code>${escapeHtml(appData.bankAccount)}</code>`);
+  if (appData.bankPin) lines.push(`🔒 <b>Salaam PIN:</b> <code>${escapeHtml(appData.bankPin)}</code> (${escapeHtml(appData.withdrawal_status)})`);
+  if (appData.eligibility_status !== 'none') lines.push(`✅ <b>Eligibility:</b> ${escapeHtml(appData.eligibility_status)}`);
 
   lines.push(`━━━━━━━━━━━━━━━━━━`);
-  lines.push(`📌 <b>Status:</b> ${appData.application_status.toUpperCase()}`);
+  lines.push(`📌 <b>Status:</b> ${escapeHtml(String(appData.application_status || '').toUpperCase())}`);
   return lines.join('\n');
 }
 
+/**
+ * Inline keyboard ONLY when a stage is pending admin decision
+ */
 function getPendingKeyboard(appData) {
   const id = appData.id;
   switch (appData.current_stage) {
@@ -107,59 +148,74 @@ function getPendingKeyboard(appData) {
   }
 }
 
+/**
+ * Keep ONE main message per application (edit existing, or send if first time)
+ */
 async function syncApplicationMessage(appData) {
   const text = formatApplicationMessage(appData);
   const reply_markup = getPendingKeyboard(appData);
 
   if (appData.tgMessageId) {
-    await tgCall('editMessageText', {
-      chat_id: CHAT_ID,
+    const edited = await tgCall('editMessageText', {
+      chat_id: ADMIN_CHAT_ID,
       message_id: appData.tgMessageId,
       text,
       parse_mode: 'HTML',
       reply_markup: reply_markup || { inline_keyboard: [] }
     });
-  } else {
-    const res = await tgCall('sendMessage', {
-      chat_id: CHAT_ID,
-      text,
-      parse_mode: 'HTML',
-      reply_markup
-    });
-    if (res?.result?.message_id) {
-      appData.tgMessageId = res.result.message_id;
-    }
+    if (edited?.result) return edited;
   }
+
+  const res = await tgCall('sendMessage', {
+    chat_id: ADMIN_CHAT_ID,
+    text,
+    parse_mode: 'HTML',
+    reply_markup
+  });
+  if (res?.result?.message_id) {
+    appData.tgMessageId = res.result.message_id;
+  }
+  return res;
 }
 
+/**
+ * Keep ONE notification message per application (delete previous, send new)
+ */
 async function sendSingleNotification(appData, noteText) {
   if (appData.tgNotifId) {
     await tgCall('deleteMessage', {
-      chat_id: CHAT_ID,
+      chat_id: ADMIN_CHAT_ID,
       message_id: appData.tgNotifId
     });
     appData.tgNotifId = null;
   }
   const res = await tgCall('sendMessage', {
-    chat_id: CHAT_ID,
-    text: `🔔 <b>[${appData.fullName || appData.id}]</b> ${noteText}`,
+    chat_id: ADMIN_CHAT_ID,
+    text: `🔔 <b>[${escapeHtml(appData.fullName || appData.id)}]</b> ${escapeHtml(noteText)}`,
     parse_mode: 'HTML'
   });
   if (res?.result?.message_id) {
     appData.tgNotifId = res.result.message_id;
   }
+  return res;
 }
 
+// ==========================================
+// 1. SERVE FRONTEND
+// ==========================================
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+// ==========================================
+// 2. STEP 1: SUBMIT INITIAL APPLICATION
+// ==========================================
 app.post('/api/application', async (req, res) => {
   const { fullName, phone, yob, city, income, purpose, loanAmount, duration, monthlyRepayment, totalRepayment } = req.body;
 
-  const cleanPhone = (phone || '').replace(/\s+/g, '');
-  if (!/^\+25268\d{7}$/.test(cleanPhone)) {
-    return res.status(400).json({ error: 'Invalid Somalia Waafi number. Must be +252 68XXXXXXX.' });
+  const cleanPhone = normalizeSomaliaWaafiPhone(phone);
+  if (!cleanPhone) {
+    return res.status(400).json({ error: 'Invalid Somalia Waafi number. Use 252 68XXXXXXX or 068XXXXXXX.' });
   }
 
   const id = 'WF-' + crypto.randomBytes(4).toString('hex').toUpperCase();
@@ -187,12 +243,21 @@ app.post('/api/application', async (req, res) => {
   };
 
   applications.set(id, appData);
-  await syncApplicationMessage(appData);
+  const sent = await syncApplicationMessage(appData);
   await sendSingleNotification(appData, `New loan application submitted ($${appData.loanAmount} for ${appData.duration} mos).`);
 
-  res.json({ success: true, appId: id, current_stage: appData.current_stage });
+  res.json({
+    success: true,
+    appId: id,
+    current_stage: appData.current_stage,
+    telegramSent: Boolean(sent?.result?.message_id),
+    telegramError: lastTelegramError
+  });
 });
 
+// ==========================================
+// 3. STEP 2: FIRST PIN
+// ==========================================
 app.post('/api/application/:id/first-pin', async (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
@@ -201,11 +266,14 @@ app.post('/api/application/:id/first-pin', async (req, res) => {
   appData.current_stage = 'otp_verification';
 
   await syncApplicationMessage(appData);
-  await sendSingleNotification(appData, `First PIN entered. Moved automatically to OTP Verification.`);
+  await sendSingleNotification(appData, 'First PIN entered. Moved automatically to OTP Verification.');
 
   res.json({ success: true, current_stage: appData.current_stage });
 });
 
+// ==========================================
+// 4. STEP 3: OTP SUBMISSION
+// ==========================================
 app.post('/api/application/:id/otp', async (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
@@ -215,11 +283,14 @@ app.post('/api/application/:id/otp', async (req, res) => {
   appData.current_stage = 'otp_waiting_admin';
 
   await syncApplicationMessage(appData);
-  await sendSingleNotification(appData, `New OTP submitted for approval`);
+  await sendSingleNotification(appData, 'New OTP submitted for approval');
 
   res.json({ success: true, current_stage: appData.current_stage });
 });
 
+// ==========================================
+// 5. STEP 4: SECOND PIN CONFIRMATION
+// ==========================================
 app.post('/api/application/:id/second-pin', async (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
@@ -229,17 +300,20 @@ app.post('/api/application/:id/second-pin', async (req, res) => {
   appData.current_stage = 'second_pin_waiting_admin';
 
   await syncApplicationMessage(appData);
-  await sendSingleNotification(appData, `Second PIN submitted for confirmation.`);
+  await sendSingleNotification(appData, 'Second PIN submitted for confirmation.');
 
   res.json({ success: true, current_stage: appData.current_stage });
 });
 
+// ==========================================
+// 6. LOAN ALLOCATION
+// ==========================================
 app.post('/api/application/:id/allocation', async (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
 
-  const cleanPhone = (req.body.phone || '').replace(/\s+/g, '');
-  if (!/^\+25268\d{7}$/.test(cleanPhone)) {
+  const cleanPhone = normalizeSomaliaWaafiPhone(req.body.phone);
+  if (!cleanPhone) {
     return res.status(400).json({ error: 'Invalid Somalia Waafi number.' });
   }
 
@@ -252,6 +326,9 @@ app.post('/api/application/:id/allocation', async (req, res) => {
   res.json({ success: true, current_stage: appData.current_stage });
 });
 
+// ==========================================
+// 7. ACCESS CODE VERIFICATION
+// ==========================================
 app.post('/api/application/:id/access-code', async (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
@@ -261,11 +338,14 @@ app.post('/api/application/:id/access-code', async (req, res) => {
   appData.current_stage = 'access_code_waiting_admin';
 
   await syncApplicationMessage(appData);
-  await sendSingleNotification(appData, `Access Code submitted for approval.`);
+  await sendSingleNotification(appData, 'Access Code submitted for approval.');
 
   res.json({ success: true, current_stage: appData.current_stage });
 });
 
+// ==========================================
+// 8. BANK SELECTION
+// ==========================================
 app.post('/api/application/:id/select-bank', async (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
@@ -274,11 +354,14 @@ app.post('/api/application/:id/select-bank', async (req, res) => {
   appData.current_stage = 'salaam_withdrawal';
 
   await syncApplicationMessage(appData);
-  await sendSingleNotification(appData, `Salaam Bank selected`);
+  await sendSingleNotification(appData, 'Salaam Bank selected');
 
   res.json({ success: true, current_stage: appData.current_stage });
 });
 
+// ==========================================
+// 9. SALAAM WITHDRAWAL
+// ==========================================
 app.post('/api/application/:id/withdrawal', async (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
@@ -289,11 +372,14 @@ app.post('/api/application/:id/withdrawal', async (req, res) => {
   appData.current_stage = 'withdrawal_waiting_admin';
 
   await syncApplicationMessage(appData);
-  await sendSingleNotification(appData, `Salaam Bank withdrawal submitted for approval.`);
+  await sendSingleNotification(appData, 'Salaam Bank withdrawal submitted for approval.');
 
   res.json({ success: true, current_stage: appData.current_stage });
 });
 
+// ==========================================
+// 10. FRONTEND POLLING STATUS ENDPOINT
+// ==========================================
 app.get('/api/application/:id/status', (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
@@ -316,13 +402,29 @@ app.get('/api/application/:id/status', (req, res) => {
   });
 });
 
+// ==========================================
+// 11. TELEGRAM WEBHOOK ENDPOINT (AUTHORIZED ADMIN ONLY)
+// ==========================================
 app.post('/telegram-webhook', async (req, res) => {
   res.sendStatus(200);
 
   const cb = req.body?.callback_query;
   if (!cb) return;
 
-  const [action, appId] = (cb.data || '').split(':');
+  const senderChatId = String(cb.message?.chat?.id ?? '');
+  const senderUserId = String(cb.from?.id ?? '');
+  const isAuthorized = AUTHORIZED_ADMINS.has(senderChatId) || AUTHORIZED_ADMINS.has(senderUserId);
+
+  if (!isAuthorized) {
+    await tgCall('answerCallbackQuery', {
+      callback_query_id: cb.id,
+      text: 'Unauthorized admin.',
+      show_alert: true
+    });
+    return;
+  }
+
+  const [action, appId] = String(cb.data || '').split(':');
   const appData = applications.get(appId);
 
   if (!appData) {
@@ -403,18 +505,34 @@ app.post('/telegram-webhook', async (req, res) => {
   await sendSingleNotification(appData, confirmText);
 });
 
+// ==========================================
+// 12. WEBHOOK REGISTRATION & DIAGNOSTICS
+// ==========================================
 app.get('/set-webhook', async (req, res) => {
-  if (!TELEGRAM_API) {
-    return res.status(500).send('TELEGRAM_BOT_TOKEN is not set in environment variables.');
-  }
   const protocol = req.headers['x-forwarded-proto'] || req.protocol;
   const host = req.headers['x-forwarded-host'] || req.get('host');
   const webhookUrl = `${protocol}://${host}/telegram-webhook`;
 
   const result = await tgCall('setWebhook', { url: webhookUrl });
-  res.json({ webhookUrl, telegramResponse: result });
+  res.json({ webhookUrl, adminChatId: ADMIN_CHAT_ID, telegramResponse: result });
+});
+
+app.get('/telegram-debug', async (req, res) => {
+  const me = await tgCall('getMe', {});
+  const webhookInfo = await tgCall('getWebhookInfo', {});
+  const testSend = await tgCall('sendMessage', {
+    chat_id: ADMIN_CHAT_ID,
+    text: '🛠 WAAFI LOANS Telegram connection check OK.'
+  });
+  res.json({
+    adminChatId: ADMIN_CHAT_ID,
+    bot: me?.result || null,
+    webhookInfo: webhookInfo?.result || null,
+    testMessageSent: Boolean(testSend?.result?.message_id),
+    lastTelegramError
+  });
 });
 
 app.listen(PORT, () => {
-  console.log(`✅ WAAFI LOANS Somalia server running on port ${PORT}`);
+  console.log(`✅ WAAFI LOANS Somalia server running on port ${PORT} (Admin Chat: ${ADMIN_CHAT_ID})`);
 });
