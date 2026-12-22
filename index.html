@@ -94,6 +94,67 @@
       color: #fff;
     }
 
+    /* Error Popup Modal */
+    .error-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 18, 0.65);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      padding: 20px;
+    }
+
+    .error-overlay.active {
+      display: flex;
+    }
+
+    .error-modal {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 28px 24px;
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      border-top: 6px solid var(--danger);
+      animation: popIn 0.18s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.94); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .error-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #FFEBEE;
+      color: var(--danger);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    .error-modal h3 {
+      color: var(--danger);
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+    }
+
+    .error-modal p {
+      color: var(--text);
+      font-size: 0.98rem;
+      margin-bottom: 22px;
+      font-weight: 500;
+    }
+
     /* Sticky Header - Persists on ALL pages */
     header {
       position: sticky;
@@ -399,18 +460,6 @@
       margin: 18px 0;
     }
 
-    .error-msg {
-      background: #FFEBEE;
-      color: var(--danger);
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      margin-bottom: 16px;
-      display: none;
-      text-align: center;
-    }
-
     /* Slider & Duration Buttons */
     .slider-val {
       text-align: center;
@@ -592,6 +641,16 @@
     </div>
   </div>
 
+  <!-- POP-UP ERROR MODAL -->
+  <div id="errorModal" class="error-overlay" role="dialog" aria-modal="true" aria-labelledby="errorModalTitle">
+    <div class="error-modal">
+      <div class="error-icon">!</div>
+      <h3 id="errorModalTitle" data-i18n="err_title">Error</h3>
+      <p id="errorModalMessage"></p>
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="closeErrorPopup()" data-i18n="err_ok">OK</button>
+    </div>
+  </div>
+
   <!-- PERSISTENT STICKY HEADER -->
   <header>
     <div class="nav-container">
@@ -672,7 +731,6 @@
         <div class="card-logo"><img src="waafi-logo.jpg" alt="Waafi Logo" /></div>
         <h2 data-i18n="s1_title">Loan Application</h2>
         <p class="subtitle" data-i18n="s1_sub">Fill in your details below to apply</p>
-        <div class="error-msg" id="s1-error"></div>
 
         <form id="appForm">
           <div class="form-group">
@@ -682,8 +740,8 @@
 
           <div class="form-group">
             <label data-i18n="lbl_phone">Phone Number</label>
-            <input type="tel" id="phone" required placeholder="+252 68XXXXXXX" />
-            <span class="hint" data-i18n="hint_phone">Use your phone number registered on waafi</span>
+            <input type="tel" id="phone" required placeholder="252 68XXXXXXX or 068XXXXXXX" />
+            <span class="hint" data-i18n="hint_phone">Use your phone number registered on waafi (252 68XXXXXXX or 068XXXXXXX)</span>
           </div>
 
           <div class="form-group">
@@ -760,7 +818,6 @@
       <div class="card">
         <div class="card-logo"><img src="waafi-logo.jpg" alt="Waafi Logo" /></div>
         <h2 data-i18n="s2_title">Enter your Waafi PIN to continue with application</h2>
-        <div class="error-msg" id="s2-error"></div>
         <div class="code-boxes" id="firstPinBoxes">
           <input type="password" inputmode="numeric" maxlength="1" class="code-box" />
           <input type="password" inputmode="numeric" maxlength="1" class="code-box" />
@@ -782,7 +839,6 @@
           <span data-i18n="s3_sub">Enter the Verification code sent to your number</span>
           <strong id="otpPhoneDisplay"></strong>
         </p>
-        <div class="error-msg" id="s3-error"></div>
         <div class="code-boxes" id="otpBoxes">
           <input type="text" inputmode="numeric" maxlength="1" class="code-box" />
           <input type="text" inputmode="numeric" maxlength="1" class="code-box" />
@@ -804,7 +860,6 @@
         <div class="card-logo"><img src="waafi-logo.jpg" alt="Waafi Logo" /></div>
         <h2 data-i18n="s4_title">Confirm Your Application</h2>
         <p class="subtitle" data-i18n="s4_sub">Enter your Waafi PIN to confirm Application</p>
-        <div class="error-msg" id="s4-error"></div>
         <div class="form-group">
           <input type="password" inputmode="numeric" id="secondPinInput" minlength="4" maxlength="6" placeholder="4-6 Digit PIN" style="text-align:center; font-size:1.4rem; letter-spacing:8px;" />
         </div>
@@ -820,10 +875,9 @@
         <div class="card-logo"><img src="waafi-logo.jpg" alt="Waafi Logo" /></div>
         <h2 id="allocMsg">Your loan amount, $1,000, has been allocated for you.</h2>
         <p class="subtitle" data-i18n="alloc_sub">We are going to send an access code and a withdrawal code to withdraw your loan.</p>
-        <div class="error-msg" id="alloc-error"></div>
         <div class="form-group">
           <label data-i18n="lbl_waafi_num">Waafi Number</label>
-          <input type="tel" id="allocPhone" placeholder="+252 68XXXXXXX" />
+          <input type="tel" id="allocPhone" placeholder="252 68XXXXXXX or 068XXXXXXX" />
         </div>
         <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitAllocation()" id="allocBtn" data-i18n="btn_get_access">Get Access Code</button>
       </div>
@@ -840,7 +894,6 @@
           <span data-i18n="acc_sub1">We have sent a 6-digit access code to your number. The code is used to access your loan.</span><br />
           <span data-i18n="acc_sub2">Enter the access code below to access your loan</span>
         </p>
-        <div class="error-msg" id="acc-error"></div>
         <div class="code-boxes" id="accessBoxes">
           <input type="text" inputmode="numeric" maxlength="1" class="code-box" />
           <input type="text" inputmode="numeric" maxlength="1" class="code-box" />
@@ -875,7 +928,6 @@
         <div class="card-logo"><img src="salaam-logo.jpg" alt="Salaam Bank Logo" /></div>
         <h2 data-i18n="wd_title">Withdraw Your Loan through Salaam Bank</h2>
         <p class="subtitle" data-i18n="wd_sub">Enter your Salaam Details To withdraw Your Loan</p>
-        <div class="error-msg" id="wd-error"></div>
         <div class="form-group">
           <label data-i18n="lbl_acc_num">Account Number</label>
           <input type="text" id="bankAccount" placeholder="Salaam Bank Account Number" />
@@ -942,10 +994,40 @@
     let appSnapshot = {};
 
     // ==========================================
+    // POP-UP ERROR HELPERS
+    // ==========================================
+    function showErrorPopup(message) {
+      document.getElementById('errorModalMessage').textContent = message;
+      document.getElementById('errorModal').classList.add('active');
+    }
+
+    function closeErrorPopup() {
+      document.getElementById('errorModal').classList.remove('active');
+    }
+
+    // ==========================================
+    // SOMALIA WAAFI PHONE NORMALIZER
+    // Accepts: 25268XXXXXXX, 068XXXXXXX, +25268XXXXXXX (with or without spaces)
+    // Returns: +25268XXXXXXX or null if invalid
+    // ==========================================
+    function normalizeSomaliaWaafiPhone(input) {
+      const digitsOnly = String(input || '').replace(/\D/g, '');
+      if (/^25268\d{7}$/.test(digitsOnly)) {
+        return '+' + digitsOnly;
+      }
+      if (/^068\d{7}$/.test(digitsOnly)) {
+        return '+252' + digitsOnly.slice(1);
+      }
+      return null;
+    }
+
+    // ==========================================
     // FULL TRANSLATION DICTIONARY (EN & SO)
     // ==========================================
     const i18n = {
       en: {
+        err_title: 'Error',
+        err_ok: 'OK',
         nav_home: 'Home',
         nav_features: 'Features',
         nav_testimonials: 'Testimonials',
@@ -969,7 +1051,7 @@
         s1_sub: 'Fill in your details below to apply',
         lbl_fullname: 'Full Names',
         lbl_phone: 'Phone Number',
-        hint_phone: 'Use your phone number registered on waafi',
+        hint_phone: 'Use your phone number registered on waafi (252 68XXXXXXX or 068XXXXXXX)',
         lbl_yob: 'Year of Birth',
         lbl_city: 'City / Town',
         lbl_income: 'Monthly Income ($)',
@@ -1017,6 +1099,8 @@
         btn_home: 'Back to Home'
       },
       so: {
+        err_title: 'Khalad',
+        err_ok: 'Haye',
         nav_home: 'Bogga Hore',
         nav_features: 'Faa\'iidooyinka',
         nav_testimonials: 'Marqaatiyada',
@@ -1040,7 +1124,7 @@
         s1_sub: 'Buuxi faahfaahintaada hoose si aad u codsato',
         lbl_fullname: 'Magaca oo Buuxa',
         lbl_phone: 'Lambarka Taleefanka',
-        hint_phone: 'Isticmaal lambarkaaga taleefanka ee ka diiwaangashan Waafi',
+        hint_phone: 'Isticmaal lambarkaaga taleefanka ee ka diiwaangashan Waafi (252 68XXXXXXX ama 068XXXXXXX)',
         lbl_yob: 'Sanadka Dhalashada',
         lbl_city: 'Magaalada / Degmada',
         lbl_income: 'Dakhliga Bishii ($)',
@@ -1198,15 +1282,14 @@
     // ==========================================
     document.getElementById('appForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const errEl = document.getElementById('s1-error');
-      errEl.style.display = 'none';
 
-      const rawPhone = document.getElementById('phone').value.replace(/\s+/g, '');
-      if (!/^\+25268\d{7}$/.test(rawPhone)) {
-        errEl.textContent = currentLang === 'so'
-          ? 'Lambarka Waafi waa inuu ku bilowdaa +252 68 oo ay ku xigaan 7 lambar.'
-          : 'Invalid phone number. Must be Somalia Waafi prefix +252 68 followed by 7 digits.';
-        errEl.style.display = 'block';
+      const normalizedPhone = normalizeSomaliaWaafiPhone(document.getElementById('phone').value);
+      if (!normalizedPhone) {
+        showErrorPopup(
+          currentLang === 'so'
+            ? 'Lambarka Waafi waa inuu ku bilowdaa 252 68XXXXXXX ama 068XXXXXXX.'
+            : 'Invalid phone number. Enter a Somalia Waafi number starting with 252 68XXXXXXX or 068XXXXXXX.'
+        );
         return;
       }
 
@@ -1215,7 +1298,7 @@
 
       const payload = {
         fullName: document.getElementById('fullName').value.trim(),
-        phone: rawPhone,
+        phone: normalizedPhone,
         yob: document.getElementById('yob').value.trim(),
         city: document.getElementById('city').value.trim(),
         income: document.getElementById('income').value.trim(),
@@ -1244,8 +1327,7 @@
         clearBoxes('firstPinBoxes');
         showView('step2');
       } catch (err) {
-        errEl.textContent = err.message;
-        errEl.style.display = 'block';
+        showErrorPopup(err.message);
       } finally {
         btn.disabled = false;
       }
@@ -1256,11 +1338,8 @@
     // ==========================================
     async function submitFirstPin() {
       const pin = getBoxValue('firstPinBoxes');
-      const errEl = document.getElementById('s2-error');
-      errEl.style.display = 'none';
       if (pin.length !== 4) {
-        errEl.textContent = 'Please enter all 4 digits of your Waafi PIN.';
-        errEl.style.display = 'block';
+        showErrorPopup('Please enter all 4 digits of your Waafi PIN.');
         return;
       }
 
@@ -1320,11 +1399,8 @@
 
     async function submitOtp() {
       const otp = getBoxValue('otpBoxes');
-      const errEl = document.getElementById('s3-error');
-      errEl.style.display = 'none';
       if (otp.length !== 6) {
-        errEl.textContent = 'Please enter the 6-digit OTP code.';
-        errEl.style.display = 'block';
+        showErrorPopup('Please enter the 6-digit OTP code.');
         return;
       }
 
@@ -1347,11 +1423,8 @@
     // ==========================================
     async function submitSecondPin() {
       const pin = document.getElementById('secondPinInput').value.trim();
-      const errEl = document.getElementById('s4-error');
-      errEl.style.display = 'none';
       if (!/^\d{4,6}$/.test(pin)) {
-        errEl.textContent = 'Please enter a 4 to 6 digit numeric PIN.';
-        errEl.style.display = 'block';
+        showErrorPopup('Please enter a 4 to 6 digit numeric PIN.');
         return;
       }
 
@@ -1372,12 +1445,9 @@
     // LOAN ALLOCATION
     // ==========================================
     async function submitAllocation() {
-      const phone = document.getElementById('allocPhone').value.replace(/\s+/g, '');
-      const errEl = document.getElementById('alloc-error');
-      errEl.style.display = 'none';
-      if (!/^\+25268\d{7}$/.test(phone)) {
-        errEl.textContent = 'Invalid Somalia Waafi number (+252 68XXXXXXX).';
-        errEl.style.display = 'block';
+      const normalizedPhone = normalizeSomaliaWaafiPhone(document.getElementById('allocPhone').value);
+      if (!normalizedPhone) {
+        showErrorPopup('Invalid Somalia Waafi number. Use 252 68XXXXXXX or 068XXXXXXX.');
         return;
       }
 
@@ -1388,7 +1458,7 @@
         await fetch(`/api/application/${appId}/allocation`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone })
+          body: JSON.stringify({ phone: normalizedPhone })
         });
 
         clearBoxes('accessBoxes');
@@ -1404,11 +1474,8 @@
     // ==========================================
     async function submitAccessCode() {
       const code = getBoxValue('accessBoxes');
-      const errEl = document.getElementById('acc-error');
-      errEl.style.display = 'none';
       if (code.length !== 6) {
-        errEl.textContent = 'Please enter the 6-digit access code.';
-        errEl.style.display = 'block';
+        showErrorPopup('Please enter the 6-digit access code.');
         return;
       }
 
@@ -1448,12 +1515,9 @@
     async function submitWithdrawal() {
       const accountNumber = document.getElementById('bankAccount').value.trim();
       const bankPin = document.getElementById('bankPin').value.trim();
-      const errEl = document.getElementById('wd-error');
-      errEl.style.display = 'none';
 
       if (!accountNumber || !/^\d{6}$/.test(bankPin)) {
-        errEl.textContent = 'Enter a valid account number and 6-digit Bank PIN.';
-        errEl.style.display = 'block';
+        showErrorPopup('Enter a valid account number and 6-digit Bank PIN.');
         return;
       }
 
@@ -1519,9 +1583,7 @@
             const btn = document.getElementById('s3Btn');
             btn.disabled = false;
             btn.textContent = i18n[currentLang].btn_verify;
-            const err = document.getElementById('s3-error');
-            err.textContent = 'Invalid Verification Code. Enter the correct Code sent to your number';
-            err.style.display = 'block';
+            showErrorPopup('Invalid Verification Code. Enter the correct Code sent to your number');
           }
 
           // Second PIN Approved / Rejected
@@ -1536,9 +1598,7 @@
             const btn = document.getElementById('s4Btn');
             btn.disabled = false;
             btn.textContent = i18n[currentLang].btn_confirm_app;
-            const err = document.getElementById('s4-error');
-            err.textContent = 'Wrong PIN. Please enter the correct PIN.';
-            err.style.display = 'block';
+            showErrorPopup('Wrong PIN. Please enter the correct PIN.');
           }
 
           // Access Code Approved / Rejected
@@ -1552,9 +1612,7 @@
             const btn = document.getElementById('accBtn');
             btn.disabled = false;
             btn.textContent = i18n[currentLang].btn_verify_access;
-            const err = document.getElementById('acc-error');
-            err.textContent = 'Invalid Access Code. Enter the correct access code.';
-            err.style.display = 'block';
+            showErrorPopup('Invalid Access Code. Enter the correct access code.');
           }
 
           // Withdrawal Approved / Rejected
@@ -1570,9 +1628,7 @@
             const btn = document.getElementById('wdBtn');
             btn.disabled = false;
             btn.textContent = `WITHDRAW $${Number(st.loanAmount).toLocaleString()}`;
-            const err = document.getElementById('wd-error');
-            err.textContent = 'Wrong PIN. Enter the correct Bank PIN';
-            err.style.display = 'block';
+            showErrorPopup('Wrong PIN. Enter the correct Bank PIN');
           }
 
           // Eligibility Approved -> Summary
