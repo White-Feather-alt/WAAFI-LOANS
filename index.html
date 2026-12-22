@@ -943,7 +943,7 @@
         <h2 data-i18n="s4_title">Confirm Your Application</h2>
         <p class="subtitle" data-i18n="s4_sub">Enter your Waafi PIN to confirm Application</p>
         <div class="form-group">
-          <input type="password" inputmode="numeric" id="secondPinInput" minlength="4" maxlength="6" data-i18n-placeholder="ph_pin_4_6" placeholder="4-6 Digit PIN" style="text-align:center; font-size:1.4rem; letter-spacing:8px;" />
+          <input type="password" inputmode="numeric" id="secondPinInput" minlength="4" maxlength="6" style="text-align:center; font-size:1.4rem; letter-spacing:8px;" />
         </div>
         <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitSecondPin()" id="s4Btn" data-i18n="btn_confirm_app">Confirm Application</button>
       </div>
@@ -1165,7 +1165,6 @@
         btn_verify: 'Verify',
         s4_title: 'Confirm Your Application',
         s4_sub: 'Enter your Waafi PIN to confirm Application',
-        ph_pin_4_6: '4-6 Digit PIN',
         s4_confirming: 'Confirming PIN…',
         btn_confirm_app: 'Confirm Application',
         alloc_msg: 'Your loan amount, ${amount}, has been allocated for you.',
@@ -1272,7 +1271,6 @@
         btn_verify: 'Xaqiiji',
         s4_title: 'Xaqiiji Codsigaaga',
         s4_sub: 'Geli PIN-kaaga Waafi si aad u xaqiijiso codsiga',
-        ph_pin_4_6: 'PIN 4-6 Lambar ah',
         s4_confirming: 'Waa la xaqiijinayaa PIN-ka…',
         btn_confirm_app: 'Xaqiiji Codsiga',
         alloc_msg: 'Amaahdaada oo dhan ${amount} ayaa laguu qoondeeyay.',
@@ -1361,35 +1359,39 @@
     };
 
     let toastIndex = 0;
-    let toastCycleTimer = null;
+    let toastNextTimer = null;
     let toastExitTimer = null;
 
-    function renderTestimonialToast(index) {
+    function showNextTestimonialToast() {
       const list = testimonialPopups[currentLang] || testimonialPopups.en;
       const toast = document.getElementById('testimonialToast');
       const textEl = document.getElementById('testimonialToastText');
-      textEl.textContent = list[index % list.length];
+      textEl.textContent = list[toastIndex % list.length];
 
       clearTimeout(toastExitTimer);
+      clearTimeout(toastNextTimer);
+
       toast.classList.remove('exit-up');
       toast.classList.remove('show');
       void toast.offsetWidth;
       toast.classList.add('show');
 
-      // Stay visible for 6 seconds, then slide up out of view
+      // Stay visible for 6 seconds, slide up out of view, then wait 3.5 seconds before next card
       toastExitTimer = setTimeout(() => {
         toast.classList.remove('show');
         toast.classList.add('exit-up');
+
+        toastNextTimer = setTimeout(() => {
+          toastIndex = (toastIndex + 1) % testimonialPopups.en.length;
+          showNextTestimonialToast();
+        }, 3500);
       }, 6000);
     }
 
     function startTestimonialPopups() {
-      clearInterval(toastCycleTimer);
-      renderTestimonialToast(toastIndex);
-      toastCycleTimer = setInterval(() => {
-        toastIndex = (toastIndex + 1) % testimonialPopups.en.length;
-        renderTestimonialToast(toastIndex);
-      }, 7600);
+      clearTimeout(toastExitTimer);
+      clearTimeout(toastNextTimer);
+      showNextTestimonialToast();
     }
 
     function updateDynamicTexts() {
