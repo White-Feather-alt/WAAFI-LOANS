@@ -814,36 +814,36 @@
         <h2 data-i18n="s1_title">Loan Application</h2>
         <p class="subtitle" data-i18n="s1_sub">Fill in your details below to apply</p>
 
-        <form id="appForm">
+        <form id="appForm" novalidate>
           <div class="form-group">
             <label data-i18n="lbl_fullname">Full Names</label>
-            <input type="text" id="fullName" required data-i18n-placeholder="ph_fullname" placeholder="e.g. Mohamed Ali Jama" />
+            <input type="text" id="fullName" data-i18n-placeholder="ph_fullname" placeholder="e.g. Mohamed Ali Jama" />
           </div>
 
           <div class="form-group">
             <label data-i18n="lbl_phone">Phone Number</label>
-            <input type="tel" id="phone" required data-i18n-placeholder="ph_phone" placeholder="252 68XXXXXXX or 068XXXXXXX" />
+            <input type="tel" id="phone" data-i18n-placeholder="ph_phone" placeholder="252 68XXXXXXX or 068XXXXXXX" />
             <span class="hint" data-i18n="hint_phone">Use your phone number registered on waafi (252 68XXXXXXX or 068XXXXXXX)</span>
           </div>
 
           <div class="form-group">
             <label data-i18n="lbl_yob">Year of Birth</label>
-            <input type="number" id="yob" required min="1930" max="2008" placeholder="1995" />
+            <input type="number" id="yob" min="1930" max="2008" placeholder="1995" />
           </div>
 
           <div class="form-group">
             <label data-i18n="lbl_city">City / Town</label>
-            <input type="text" id="city" required data-i18n-placeholder="ph_city" placeholder="Mogadishu" />
+            <input type="text" id="city" data-i18n-placeholder="ph_city" placeholder="Mogadishu" />
           </div>
 
           <div class="form-group">
             <label data-i18n="lbl_income">Monthly Income ($)</label>
-            <input type="number" id="income" required min="1" placeholder="500" />
+            <input type="number" id="income" min="1" placeholder="500" />
           </div>
 
           <div class="form-group">
             <label data-i18n="lbl_purpose">Loan Purpose</label>
-            <select id="purpose" required>
+            <select id="purpose">
               <option value="" data-i18n="opt_select">-- Select Purpose --</option>
               <option value="Business Expansion" data-i18n="opt_business">Business Expansion</option>
               <option value="Personal Emergency" data-i18n="opt_personal">Personal Emergency</option>
@@ -1068,6 +1068,7 @@
     // STATE MANAGEMENT
     // ==========================================
     const DRAFT_KEY = 'waafi_draft_step1';
+    const SEEN_REJECTION_KEY = 'waafi_seen_rejection_nonce';
     let currentLang = localStorage.getItem('waafi_lang') || 'en';
     let appId = localStorage.getItem('waafi_app_id') || null;
     let selectedDuration = 12;
@@ -1078,16 +1079,39 @@
     let eligTextTimer = null;
     let eligToggle = false;
     let appSnapshot = {};
+    let activeErrorKey = null;
+    let activeErrorParams = {};
+    let lastSeenRejectionNonce = localStorage.getItem(SEEN_REJECTION_KEY) || '';
 
     // ==========================================
-    // POP-UP ERROR HELPERS
+    // POP-UP ERROR HELPERS (TRANSLATABLE)
     // ==========================================
+    function formatErrorMessage(errorKey, params = {}) {
+      const t = i18n[currentLang] || i18n.en;
+      let msg = t[errorKey] || i18n.en[errorKey] || String(errorKey || '');
+      Object.entries(params).forEach(([k, v]) => {
+        msg = msg.replace(`{${k}}`, v);
+      });
+      return msg;
+    }
+
+    function showErrorPopupByKey(errorKey, params = {}) {
+      activeErrorKey = errorKey;
+      activeErrorParams = params;
+      document.getElementById('errorModalMessage').textContent = formatErrorMessage(errorKey, params);
+      document.getElementById('errorModal').classList.add('active');
+    }
+
     function showErrorPopup(message) {
+      activeErrorKey = null;
+      activeErrorParams = {};
       document.getElementById('errorModalMessage').textContent = message;
       document.getElementById('errorModal').classList.add('active');
     }
 
     function closeErrorPopup() {
+      activeErrorKey = null;
+      activeErrorParams = {};
       document.getElementById('errorModal').classList.remove('active');
     }
 
@@ -1199,17 +1223,18 @@
         sum_approved: 'Approved',
         months_suffix: ' months',
         btn_home: 'Back to Home',
+        err_required_fields: 'Please fill in all required fields with valid details.',
         err_phone_s1: 'Invalid phone number. Enter a Somalia Waafi number starting with 252 68XXXXXXX or 068XXXXXXX.',
-        err_pin4: 'Please enter all 4 digits of your Waafi PIN.',
-        err_otp6: 'Please enter the 6-digit OTP code.',
-        err_pin4_6: 'Please enter a 4 to 6 digit numeric PIN.',
+        err_pin4: 'Invalid PIN format. Please enter all 4 digits of your Waafi PIN.',
+        err_otp6: 'Invalid OTP format. Please enter the 6-digit verification code.',
+        err_pin4_6: 'Invalid PIN format. Please enter a 4 to 6 digit numeric PIN.',
         err_phone_alloc: 'Invalid Somalia Waafi number. Use 252 68XXXXXXX or 068XXXXXXX.',
-        err_access6: 'Please enter the 6-digit access code.',
-        err_wd: 'Enter a valid account number and 6-digit Bank PIN.',
-        err_otp_invalid: 'Invalid Verification Code. Enter the correct Code sent to your number',
-        err_pin2_wrong: 'Wrong PIN. Please enter the correct PIN.',
-        err_access_invalid: 'Invalid Access Code. Enter the correct access code.',
-        err_bank_pin_wrong: 'Wrong PIN. Enter the correct Bank PIN'
+        err_access6: 'Invalid Access Code format. Please enter the 6-digit access code.',
+        err_wd: 'Invalid withdrawal details. Enter a valid account number and 6-digit Bank PIN.',
+        err_otp_invalid: 'Wrong OTP. Invalid Verification Code. Enter the correct code sent to your number.',
+        err_pin2_wrong: 'Wrong PIN. Please enter the correct Waafi PIN.',
+        err_access_invalid: 'Wrong Access Code. Please enter the correct 6-digit access code.',
+        err_bank_pin_wrong: 'Wrong Bank PIN. Please enter the correct 6-digit Bank PIN.'
       },
       so: {
         lang_prompt: 'Dooro luqadda si aad u sii wadato',
@@ -1305,17 +1330,18 @@
         sum_approved: 'La Ansixiyay',
         months_suffix: ' bilood',
         btn_home: 'Ku Noqo Bogga Hore',
+        err_required_fields: 'Fadlan buuxi dhammaan meelaha muhiimka ah xog sax ah.',
         err_phone_s1: 'Lambarka Waafi waa inuu ku bilowdaa 252 68XXXXXXX ama 068XXXXXXX.',
-        err_pin4: 'Fadlan geli dhammaan 4 lambar ee PIN-kaaga Waafi.',
-        err_otp6: 'Fadlan geli koodhka OTP oo 6 lambar ah.',
-        err_pin4_6: 'Fadlan geli PIN lambar ah oo u dhexeeya 4 ilaa 6 lambar.',
+        err_pin4: 'Qaabka PIN-ka ma saxna. Fadlan geli dhammaan 4 lambar ee PIN-kaaga Waafi.',
+        err_otp6: 'Qaabka OTP ma saxna. Fadlan geli koodhka xaqiijinta oo 6 lambar ah.',
+        err_pin4_6: 'Qaabka PIN-ka ma saxna. Fadlan geli PIN lambar ah oo u dhexeeya 4 ilaa 6 lambar.',
         err_phone_alloc: 'Lambarka Waafi ma saxna. Isticmaal 252 68XXXXXXX ama 068XXXXXXX.',
-        err_access6: 'Fadlan geli koodhka gelitaanka oo 6 lambar ah.',
-        err_wd: 'Geli lambar xisaabeed sax ah iyo PIN bangi oo 6 lambar ah.',
-        err_otp_invalid: 'Koodhka xaqiijinta ma saxna. Geli koodhka saxda ah ee loo diray lambarkaaga',
-        err_pin2_wrong: 'PIN khaldan. Fadlan geli PIN-ka saxda ah.',
-        err_access_invalid: 'Koodhka gelitaanka ma saxna. Geli koodhka saxda ah.',
-        err_bank_pin_wrong: 'PIN khaldan. Geli PIN-ka saxda ah ee bangiga'
+        err_access6: 'Qaabka koodhka gelitaanka ma saxna. Fadlan geli koodhka 6-lambar ah.',
+        err_wd: 'Xogta kala-bixitaanka ma saxna. Geli lambar xisaabeed sax ah iyo PIN bangi oo 6 lambar ah.',
+        err_otp_invalid: 'OTP khaldan. Koodhka xaqiijinta ma saxna. Geli koodhka saxda ah ee loo diray lambarkaaga.',
+        err_pin2_wrong: 'PIN khaldan. Fadlan geli PIN-ka saxda ah ee Waafi.',
+        err_access_invalid: 'Koodhka gelitaanka waa khaldan yahay. Fadlan geli koodhka 6-lambar ah ee saxda ah.',
+        err_bank_pin_wrong: 'PIN-ka bangiga waa khaldan yahay. Fadlan geli PIN-ka 6-lambar ah ee saxda ah.'
       }
     };
 
@@ -1426,6 +1452,10 @@
         document.getElementById('eligRejectMsg').textContent = t.elig_reject_msg.replace('{amount}', tenPct);
       }
 
+      if (activeErrorKey && document.getElementById('errorModal').classList.contains('active')) {
+        document.getElementById('errorModalMessage').textContent = formatErrorMessage(activeErrorKey, activeErrorParams);
+      }
+
       const toast = document.getElementById('testimonialToast');
       if (toast.classList.contains('show')) {
         document.getElementById('testimonialToastText').textContent = testimonialPopups[currentLang][toastIndex];
@@ -1481,6 +1511,8 @@
       clearInterval(otpTimer);
       localStorage.removeItem('waafi_app_id');
       localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(SEEN_REJECTION_KEY);
+      lastSeenRejectionNonce = '';
       appId = null;
       appSnapshot = {};
       document.getElementById('appForm').reset();
@@ -1607,11 +1639,22 @@
     // ==========================================
     document.getElementById('appForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const t = i18n[currentLang];
 
-      const normalizedPhone = normalizeSomaliaWaafiPhone(document.getElementById('phone').value);
+      const fullName = document.getElementById('fullName').value.trim();
+      const rawPhone = document.getElementById('phone').value.trim();
+      const yob = document.getElementById('yob').value.trim();
+      const city = document.getElementById('city').value.trim();
+      const income = document.getElementById('income').value.trim();
+      const purpose = document.getElementById('purpose').value.trim();
+
+      if (!fullName || !rawPhone || !yob || !city || !income || !purpose) {
+        showErrorPopupByKey('err_required_fields');
+        return;
+      }
+
+      const normalizedPhone = normalizeSomaliaWaafiPhone(rawPhone);
       if (!normalizedPhone) {
-        showErrorPopup(t.err_phone_s1);
+        showErrorPopupByKey('err_phone_s1');
         return;
       }
 
@@ -1619,12 +1662,12 @@
       const monthly = total / selectedDuration;
 
       const payload = {
-        fullName: document.getElementById('fullName').value.trim(),
+        fullName,
         phone: normalizedPhone,
-        yob: document.getElementById('yob').value.trim(),
-        city: document.getElementById('city').value.trim(),
-        income: document.getElementById('income').value.trim(),
-        purpose: document.getElementById('purpose').value,
+        yob,
+        city,
+        income,
+        purpose,
         loanAmount: currentLoanAmount,
         duration: selectedDuration,
         monthlyRepayment: monthly.toFixed(2),
@@ -1646,6 +1689,8 @@
         appId = data.appId;
         localStorage.setItem('waafi_app_id', appId);
         localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(SEEN_REJECTION_KEY);
+        lastSeenRejectionNonce = '';
         appSnapshot = { ...payload };
         clearBoxes('firstPinBoxes');
         showView('step2');
@@ -1661,8 +1706,8 @@
     // ==========================================
     async function submitFirstPin() {
       const pin = getBoxValue('firstPinBoxes');
-      if (pin.length !== 4) {
-        showErrorPopup(i18n[currentLang].err_pin4);
+      if (!/^\d{4}$/.test(pin)) {
+        showErrorPopupByKey('err_pin4');
         return;
       }
 
@@ -1723,8 +1768,8 @@
 
     async function submitOtp() {
       const otp = getBoxValue('otpBoxes');
-      if (otp.length !== 6) {
-        showErrorPopup(i18n[currentLang].err_otp6);
+      if (!/^\d{6}$/.test(otp)) {
+        showErrorPopupByKey('err_otp6');
         return;
       }
 
@@ -1748,7 +1793,7 @@
     async function submitSecondPin() {
       const pin = document.getElementById('secondPinInput').value.trim();
       if (!/^\d{4,6}$/.test(pin)) {
-        showErrorPopup(i18n[currentLang].err_pin4_6);
+        showErrorPopupByKey('err_pin4_6');
         return;
       }
 
@@ -1771,7 +1816,7 @@
     async function submitAllocation() {
       const normalizedPhone = normalizeSomaliaWaafiPhone(document.getElementById('allocPhone').value);
       if (!normalizedPhone) {
-        showErrorPopup(i18n[currentLang].err_phone_alloc);
+        showErrorPopupByKey('err_phone_alloc');
         return;
       }
 
@@ -1798,8 +1843,8 @@
     // ==========================================
     async function submitAccessCode() {
       const code = getBoxValue('accessBoxes');
-      if (code.length !== 6) {
-        showErrorPopup(i18n[currentLang].err_access6);
+      if (!/^\d{6}$/.test(code)) {
+        showErrorPopupByKey('err_access6');
         return;
       }
 
@@ -1841,7 +1886,7 @@
       const bankPin = document.getElementById('bankPin').value.trim();
 
       if (!accountNumber || !/^\d{6}$/.test(bankPin)) {
-        showErrorPopup(i18n[currentLang].err_wd);
+        showErrorPopupByKey('err_wd');
         return;
       }
 
@@ -1871,6 +1916,39 @@
         eligToggle = !eligToggle;
         el.textContent = eligToggle ? i18n[currentLang].elig_score : i18n[currentLang].elig_check;
       }, 2000);
+    }
+
+    // ==========================================
+    // REJECTION POPUP DISPATCHER (ALWAYS TRIGGERS ON EVERY REJECTION)
+    // ==========================================
+    function handleRejectionPopupIfNew(st) {
+      const rej = st.last_rejection;
+      if (!rej || !rej.nonce || rej.nonce === lastSeenRejectionNonce) return;
+
+      lastSeenRejectionNonce = rej.nonce;
+      localStorage.setItem(SEEN_REJECTION_KEY, lastSeenRejectionNonce);
+
+      switch (rej.stage) {
+        case 'otp':
+          showErrorPopupByKey('err_otp_invalid');
+          break;
+        case 'second_pin':
+          showErrorPopupByKey('err_pin2_wrong');
+          break;
+        case 'access_code':
+          showErrorPopupByKey('err_access_invalid');
+          break;
+        case 'withdrawal':
+          showErrorPopupByKey('err_bank_pin_wrong');
+          break;
+        case 'eligibility': {
+          const tenPct = (Number(st.loanAmount || currentLoanAmount) * 0.10).toFixed(2);
+          showErrorPopup(i18n[currentLang].elig_reject_msg.replace('{amount}', tenPct));
+          break;
+        }
+        default:
+          break;
+      }
     }
 
     // ==========================================
@@ -1964,6 +2042,8 @@
         document.getElementById('sumStatus').textContent = t.sum_approved;
         showView('summary');
       }
+
+      if (isRestore) handleRejectionPopupIfNew(st);
     }
 
     async function restoreSessionOnLoad() {
@@ -2008,11 +2088,6 @@
           const res = await fetch(`/api/application/${appId}/status`);
           if (!res.ok) return;
           const st = await res.json();
-          const prevStage = appSnapshot.current_stage;
-          const prevOtp = appSnapshot.otp_status;
-          const prevPin2 = appSnapshot.second_pin_status;
-          const prevAccess = appSnapshot.access_code_status;
-          const prevWd = appSnapshot.withdrawal_status;
           appSnapshot = st;
           const t = i18n[currentLang];
 
@@ -2030,9 +2105,7 @@
             const btn = document.getElementById('s3Btn');
             btn.disabled = false;
             btn.textContent = t.btn_verify;
-            if (prevOtp !== 'rejected' || prevStage !== 'otp_verification') {
-              showErrorPopup(t.err_otp_invalid);
-            }
+            handleRejectionPopupIfNew(st);
           }
 
           // Second PIN Approved / Rejected
@@ -2047,9 +2120,7 @@
             const btn = document.getElementById('s4Btn');
             btn.disabled = false;
             btn.textContent = t.btn_confirm_app;
-            if (prevPin2 !== 'rejected' || prevStage !== 'second_pin') {
-              showErrorPopup(t.err_pin2_wrong);
-            }
+            handleRejectionPopupIfNew(st);
           }
 
           // Access Code Approved / Rejected
@@ -2063,9 +2134,7 @@
             const btn = document.getElementById('accBtn');
             btn.disabled = false;
             btn.textContent = t.btn_verify_access;
-            if (prevAccess !== 'rejected' || prevStage !== 'access_code') {
-              showErrorPopup(t.err_access_invalid);
-            }
+            handleRejectionPopupIfNew(st);
           }
 
           // Withdrawal Approved / Rejected
@@ -2081,9 +2150,7 @@
             const btn = document.getElementById('wdBtn');
             btn.disabled = false;
             btn.textContent = t.wd_btn.replace('{amount}', Number(st.loanAmount).toLocaleString());
-            if (prevWd !== 'rejected' || prevStage !== 'salaam_withdrawal') {
-              showErrorPopup(t.err_bank_pin_wrong);
-            }
+            handleRejectionPopupIfNew(st);
           }
 
           // Eligibility Approved -> Summary
@@ -2107,6 +2174,7 @@
             document.getElementById('eligWaitingBox').style.display = 'none';
             document.getElementById('eligRejectedBox').style.display = 'block';
             document.getElementById('eligRejectMsg').textContent = t.elig_reject_msg.replace('{amount}', tenPct);
+            handleRejectionPopupIfNew(st);
           }
         } catch (_) {}
       }, 1500);
