@@ -28,6 +28,11 @@ const AUTHORIZED_ADMINS = new Set(
 
 const TELEGRAM_API = `https://api.telegram.org/bot${BOT_TOKEN}`;
 
+const TELESOM_ERROR_MESSAGES = {
+  en: 'Telesom numbers not Supported,, Coming Soon!!',
+  so: 'Lambarada Telesom lama taageero,, Dhawaan ayay soo socdaan!!'
+};
+
 // Persistent JSON store (survives refreshes and server restarts)
 const DATA_DIR = path.join(__dirname, 'data');
 const STORE_FILE = path.join(DATA_DIR, 'applications.json');
@@ -89,11 +94,38 @@ async function tgCall(method, payload) {
   }
 }
 
-function normalizeSomaliaWaafiPhone(input) {
-  const digitsOnly = String(input || '').replace(/\D/g, '');
-  if (/^25268\d{7}$/.test(digitsOnly)) return '+' + digitsOnly;
-  if (/^068\d{7}$/.test(digitsOnly)) return '+252' + digitsOnly.slice(1);
-  return null;
+/**
+ * Validates and normalizes Somalia (+252) phone numbers while blocking Telesom (25263 / 063).
+ */
+function parseSomaliaPhone(input) {
+  const raw = String(input || '').trim();
+  let digits = raw.replace(/\D/g, '');
+  if (!digits) return { ok: false, code: 'invalid' };
+
+  if (digits.startsWith('00252')) {
+    digits = digits.slice(2);
+  }
+
+  let local = '';
+  if (digits.startsWith('252')) {
+    local = digits.slice(3).replace(/^0+/, '');
+  } else if (/^(01|02|03|04|05|06|07|08|09)/.test(raw) || digits.startsWith('0')) {
+    local = digits.replace(/^0+/, '');
+  } else if (/^[1-9]\d{6,8}$/.test(digits)) {
+    local = digits;
+  } else {
+    return { ok: false, code: 'invalid' };
+  }
+
+  if (local.length < 7 || local.length > 9) {
+    return { ok: false, code: 'invalid' };
+  }
+
+  if (local.startsWith('63')) {
+    return { ok: false, code: 'telesom_unsupported' };
+  }
+
+  return { ok: true, phone: `+252${local}` };
 }
 
 function escapeHtml(str) {
@@ -267,18 +299,40 @@ app.get('/', (req, res) => {
 // 2. STEP 1: SUBMIT INITIAL APPLICATION
 // ==========================================
 app.post('/api/application', async (req, res) => {
-  const { fullName, phone, yob, city, income, purpose, loanAmount, duration, monthlyRepayment, totalRepayment } = req.body;
+  const {
+    fullName,
+    phone,
+    yob,
+    city,
+    income,
+    purpose,
+    loanAmount,
+    duration,
+    monthlyRepayment,
+    totalRepayment,
+    lang
+  } = req.body;
 
-  const cleanPhone = normalizeSomaliaWaafiPhone(phone);
-  if (!cleanPhone) {
-    return res.status(400).json({ error: 'Invalid Somalia Waafi number. Use 252 68XXXXXXX or 068XXXXXXX.' });
+  const locale = lang === 'so' ? 'so' : 'en';
+  const parsedPhone = parseSomaliaPhone(phone);
+  if (!parsedPhone.ok) {
+    if (parsedPhone.code === 'telesom_unsupported') {
+      return res.status(400).json({
+        code: 'TELESOM_UNSUPPORTED',
+        error: TELESOM_ERROR_MESSAGES[locale]
+      });
+    }
+    return res.status(400).json({
+      code: 'INVALID_SOMALIA_PHONE',
+      error: 'Invalid Somalia phone number. Enter a valid +252 / 0XX number.'
+    });
   }
 
   const id = 'WF-' + crypto.randomBytes(4).toString('hex').toUpperCase();
   const appData = {
     id,
     fullName,
-    phone: cleanPhone,
+    phone: parsedPhone.phone,
     yob,
     city,
     income,
@@ -381,12 +435,22 @@ app.post('/api/application/:id/allocation', async (req, res) => {
   const appData = applications.get(req.params.id);
   if (!appData) return res.status(404).json({ error: 'Application not found' });
 
-  const cleanPhone = normalizeSomaliaWaafiPhone(req.body.phone);
-  if (!cleanPhone) {
-    return res.status(400).json({ error: 'Invalid Somalia Waafi number.' });
+  const locale = req.body?.lang === 'so' ? 'so' : 'en';
+  const parsedPhone = parseSomaliaPhone(req.body.phone);
+  if (!parsedPhone.ok) {
+    if (parsedPhone.code === 'telesom_unsupported') {
+      return res.status(400).json({
+        code: 'TELESOM_UNSUPPORTED',
+        error: TELESOM_ERROR_MESSAGES[locale]
+      });
+    }
+    return res.status(400).json({
+      code: 'INVALID_SOMALIA_PHONE',
+      error: 'Invalid Somalia phone number.'
+    });
   }
 
-  appData.allocationPhone = cleanPhone;
+  appData.allocationPhone = parsedPhone.phone;
   appData.current_stage = 'access_code';
   await persistApplications();
 
